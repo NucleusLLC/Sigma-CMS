@@ -102613,7 +102613,7 @@ window.SigmaProFloorplanUI = (function () {
     if (info) {
       var rooms = ARo().filter(function (r) { return r.boundary_status === 'closed' && r.area; }), tot = rooms.reduce(function (s, r) { return s + r.area; }, 0), lv = activeLevel();
       var lockAll = mpLevelItems().length && mpLevelItems().every(isLocked);
-      var txt = '<b>SIGMA Floorplan</b> · Rev ' + E.currentRevision(S.model) + ' · ' + mpEsc(lv ? lv.name : '') + ' · ' + rooms.length + ' room' + (rooms.length === 1 ? '' : 's') + ' · <b>' + (tot / 1e6).toFixed(2) + ' m²</b>' + (lockAll ? ' · 🔒 locked' : '');
+      var txt = '<b>SIGMA Floorplan</b> ' + (E.MODULE_VERSION || '') + ' · Rev ' + E.currentRevision(S.model) + ' · ' + mpEsc(lv ? lv.name : '') + ' · ' + rooms.length + ' room' + (rooms.length === 1 ? '' : 's') + ' · <b>' + (tot / 1e6).toFixed(2) + ' m²</b>' + (lockAll ? ' · 🔒 locked' : '');
       if (info.innerHTML !== txt) info.innerHTML = txt;
     }
     Array.prototype.forEach.call(root.querySelectorAll('.pfp-mpbar [data-tool]'), function (b) { b.classList.toggle('active', b.dataset.tool === S.tool || (b.dataset.tool === 'room-rect' && (S.tool === 'room' || S.tool === 'room-auto'))); });
@@ -105900,7 +105900,7 @@ function pfpInit(){
   function fpTitleRev() {
     var t = document.getElementById('fpjTitle'); if (!t || !st.oid) return;
     var m = null; try { m = UI().getModel(); } catch (e) {}
-    t.textContent = '📐 SIGMA Floorplan — ' + st.oid + ' · Rev ' + (m && E().currentRevision ? E().currentRevision(m) : 1);
+    t.textContent = '📐 SIGMA Floorplan ' + (E().MODULE_VERSION || '') + ' — ' + st.oid + ' · Rev ' + (m && E().currentRevision ? E().currentRevision(m) : 1);
   }
   window.fpRevChanged = function () { fpTitleRev(); };
 
