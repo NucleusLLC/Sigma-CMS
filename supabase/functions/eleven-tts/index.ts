@@ -48,7 +48,12 @@ Deno.serve(async (req: Request) => {
   if (text.length > 2500) return jsonRes({ error: "text too long (max 2500 chars per request)" }, 413, ch);
 
   // a pasted key often carries a space, a line break or quotes: strip them
-  const key = (Deno.env.get("ELEVENLABS_API_KEY") || "").trim().replace(/^["']+|["']+$/g, "").trim();
+  // the key may sit under either name (the dashboard secret "eleven-labs-sigmafloorplan" or ELEVENLABS_API_KEY);
+  // the first that looks like a real key wins — the "sk_paste…" example text never does
+  const clean = (v: string | undefined) => (v || "").trim().replace(/^["']+|["']+$/g, "").trim();
+  const key = ["eleven-labs-sigmafloorplan", "ELEVENLABS_API_KEY", "ELEVEN_LABS_API_KEY"]
+    .map((n) => clean(Deno.env.get(n)))
+    .find((v) => v.length > 20 && !/paste|your/i.test(v)) || "";
   if (!key) return jsonRes({ error: "ELEVENLABS_API_KEY not configured on the server" }, 500, ch);
 
   // deno-lint-ignore no-explicit-any
