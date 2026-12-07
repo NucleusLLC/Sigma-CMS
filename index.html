@@ -99826,11 +99826,11 @@ window.SigmaProFloorplanUI = (function () {
     });
     levelBar.appendChild(strip);
     var add = btn('＋ Level', function () { addLevel(null); });
-    add.className = 'pfp-btn pfp-lvl-btn'; add.title = 'Add an empty artboard above';
+    add.className = 'pfp-btn pfp-lvl-btn'; add.title = 'Add an empty artboard above'; add.dataset.lvl = 'add';
     var dup = btn('⧉ Duplicate', function () { addLevel(LV()); });
-    dup.className = 'pfp-btn pfp-lvl-btn'; dup.title = 'Copy this storey onto a new artboard above';
+    dup.className = 'pfp-btn pfp-lvl-btn'; dup.title = 'Copy this storey onto a new artboard above'; dup.dataset.lvl = 'dup';
     var ghost = btn('👁 Below', function () { S.ghostBelow = !S.ghostBelow; buildLevelBar(); render(); });
-    ghost.className = 'pfp-btn pfp-lvl-btn' + (S.ghostBelow ? ' active' : '');
+    ghost.className = 'pfp-btn pfp-lvl-btn' + (S.ghostBelow ? ' active' : ''); ghost.dataset.lvl = 'below';
     ghost.title = 'Show a faint outline of the storey below (draw-only — never selected, snapped, or exported)';
     ghost.disabled = !levelBelow();
     levelBar.appendChild(add); levelBar.appendChild(dup); levelBar.appendChild(ghost);
@@ -104032,7 +104032,11 @@ window.SigmaProFloorplanUI = (function () {
    * window.fpTtsUrl); every step's audio is fetched when the tutorial opens and kept for replays, so steps follow each
    * other without a gap. Any failure (no key on the server, offline, limit) → the browser voice, never silence. */
   var TUT_AUDIO = {};
-  function tutTtsUrl() { return (HOST && HOST.ttsUrl) || window.fpTtsUrl || ''; }
+  /* §VOICE — ASKED FOR: "with standard voice, we will swap the voice later". The tutorial and the guide speak with the
+   * browser's standard voice. The cloud voice (ElevenLabs Laura through eleven-tts) is one switch away: HOST.voice =
+   * 'cloud' (or window.fpVoice = 'cloud'); anything that fails falls back to the standard voice. */
+  function tutCloudVoice() { return (HOST && HOST.voice === 'cloud') || window.fpVoice === 'cloud'; }
+  function tutTtsUrl() { return tutCloudVoice() ? ((HOST && HOST.ttsUrl) || window.fpTtsUrl || '') : ''; }
   function tutFetch(text) {
     var u = tutTtsUrl(); if (!u || !window.fetch) return null;
     if (!TUT_AUDIO[text]) TUT_AUDIO[text] = fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice_id: 'FGY2WhTYpPnrIDTdsKH5' }) })
@@ -104143,147 +104147,330 @@ window.SigmaProFloorplanUI = (function () {
     refreshAll(); return true;
   }
   /* §GUIDE (v1.27.6) — ASKED FOR: "the same thing about the instructions, like the INTERACTIVE-GUIDE we did for AEC-flow
-   * Estimates." A self-running tour of the Floorplan screen: each step lights up one real part of the screen (a coloured
-   * glowing ring, the rest dimmed) and a numbered callout card beside it says what it is for while Laura (ElevenLabs,
-   * eleven-tts; browser voice as fallback) reads it; ring and card fly to the next part. Hold 5 s or until she finishes,
-   * whichever is later. Back / Pause / Next / mute / close; Esc closes. A step whose target is not on screen is skipped.
-   * The INTERACTIVE-GUIDE button: olive when idle, magenta while the guide runs (the AEC-flow look). */
+   * Estimates", then "code the whole Sigma-Floorplan Interactive-Guide, with standard voice, we will swap the voice later".
+   * A self-running, narrated tour in chapters. Each step lights up one real part of the screen (a coloured glowing ring,
+   * the rest dimmed) and a numbered card beside it says what it is for while the voice reads it; ring and card fly to the
+   * next part. A step can put the editor in the state it explains first (a tool picked so its strip shows, the Settings
+   * menu or the Objects library open, an item selected, the command list shown); the tour puts everything back when it
+   * ends. Hold 5 s or until the voice finishes, whichever is later. Back / Pause / Next / Chapters / mute / close, ← → keys,
+   * Esc closes. A step whose target is not on screen is skipped. Voice: the standard browser voice (§VOICE switches to
+   * the cloud voice later). The INTERACTIVE-GUIDE button: olive when idle, magenta while the guide runs (the AEC-flow look). */
   var GUIDE_HOLD = 5000, GUIDE_FLY = 500;
   var GUIDE_TONE = { pink: '#ec4899', blue: '#3b82f6', purple: '#8b5cf6', green: '#22c55e', orange: '#f59e0b', yellow: '#eab308', slate: '#94a3b8' };
-  var GUIDE_STEPS = [
-    ['info', 'pink', ['.pfp-mpinfo', '#fpjTitle'], 'The plan', 'This line shows the plan you are drawing: its revision, the level, how many rooms and the total area. It updates as you draw.'],
-    ['levels', 'blue', ['.pfp-lvlbar'], 'Levels', 'Each floor is an artboard. Tap a level to work on it, add a level, or duplicate one. Below shows the floor underneath as a light ghost to trace over.'],
-    ['select', 'purple', ['[data-tool="select"]'], 'Select', 'Tap a wall, room, door or window to edit it, or drag it to move it. Drag a box on empty floor: left to right takes what is fully inside, right to left takes everything it touches.'],
-    ['room', 'green', ['[data-tool="room-rect"]'], 'Room', 'Drag a rectangle where the room goes, or pick an L, U or T shape. The walls are built for you.'],
-    ['wall', 'orange', ['[data-tool="free-wall"]'], 'Free Wall', 'Tap where a wall starts, then tap each corner. Type a length in metres for an exact wall. F8 keeps it at ninety degrees, and C closes the room.'],
-    ['curves', 'pink', [['[data-tool="circle"]', '[data-tool="arc"]']], 'Circle and Arc', 'Circle: tap the centre, then a point on the circle, or type the radius. Arc: tap the start, a second point and the end. They snap to endpoints, middles, corners and the nearest point.'],
-    ['openings', 'blue', [['[data-tool="door"]', '[data-tool="window"]', '[data-tool="opening"]']], 'Doors, windows, openings', 'Pick the type, then tap a wall to place it. Drag it along the wall to move it; the arrows on a selected door flip it.'],
-    ['measure', 'purple', [['[data-tool="area-measure"]', '[data-tool="smart-dim"]']], 'Measure and Dimension', 'Measure an area by tapping its corners. Dimension: tap two points, then where the line goes. A dimension on a wall stays locked to it.'],
-    ['objects', 'green', ['[data-role="objects"]'], 'Objects', 'Furniture, kitchen and bathroom fixtures, columns. Drop them in a room; they sit against the nearest wall.'],
-    ['snap', 'yellow', ['[data-role="snap"]'], 'Snap', 'With snap on, points land exactly on corners, wall ends, midpoints and wall faces. Tap to turn it off for free placing.'],
-    ['modify', 'orange', ['[data-role="modify"]'], 'Modify', 'Trim, Extend, Break, Offset, Fillet, Chamfer, Align, Group, Move, Copy and Mirror, like in AutoCAD. Each one tells you what to tap next.'],
-    ['undo', 'slate', [['.pfp-left .pfp-mpb[title="Undo"]', '.pfp-left .pfp-mpb[title="Redo"]']], 'Undo and Redo', 'Every change can be undone, one step at a time. Control Z undoes, Control Y redoes.'],
-    ['canvas', 'blue', ['#fpjOverlay canvas', '.pfp-main canvas'], 'The drawing board', 'Your plan. The mouse wheel zooms, the middle button pans. Arrow keys move what is selected: ten millimetres, with Shift a hundred, with Control one metre.'],
-    ['prompt', 'green', ['.pfp-mpcmd'], 'What to do next', 'This line always tells you the next step of the tool you are using. When in doubt, read it.'],
-    ['command', 'purple', ['.pfp-cmdbar'], 'Command line', 'Type a shortcut and press Enter or Space, like in AutoCAD: O offset, D delete, S save, P polyline, Z zoom, G group, CI circle, A arc, T for the time worked, and TE to export the time sheet to Excel.'],
-    ['tutorial', 'green', ['[data-role="tutorial"]'], 'Tutorial', 'Plays an animated, narrated lesson of the tool that is active. Try it with Fillet.'],
-    ['props', 'pink', ['[data-role="props"]'], 'Properties', 'Everything about the selected item: type, thickness, height, side, lock. P opens it too.'],
-    ['look', 'orange', ['[data-role="theme"]'], 'Look', 'Choose how the plan looks on screen and on paper.'],
-    ['print', 'blue', ['[data-role="print"]'], 'Print', 'A print preview on a sheet with the title block, scale and north arrow, ready for the report or a PDF.'],
-    ['dims', 'purple', [['[data-role="dims"]', '[data-role="roomdims"]', '[data-role="dimsclear"]']], 'Dimensions', 'Show the outside dimensions, room dimensions or all of them; place width and depth in every room; or clear them.'],
-    ['north', 'yellow', ['[data-role="north"]'], 'North', 'Set where north is; the arrow goes on the plan and the print.'],
-    ['full', 'slate', ['[data-role="fullscreen"]'], 'Full screen', 'Use the whole screen for drawing. Escape comes back.'],
-    ['zoom', 'green', ['.pfp-zoomctl'], 'Zoom', 'Zoom in and out, and the save button. Z then E on the command line fits the whole plan.'],
-    ['3d', 'blue', ['#fpj3d'], '3D', 'See the plan in three dimensions, with real wall heights, doors and windows.'],
-    ['close', 'orange', ['#fpjClose'], 'Save and close', 'Saves the plan to the job and closes the editor. The plan also saves itself while you work.']
+  function gdSelWallRect() {
+    var it = S.selection[0]; if (!it || it.type !== 'wall' || !canvas) return null;
+    var w = AW().filter(function (x) { return x.id === it.id; })[0]; if (!w || !w.reference_line) return null;
+    var cr = canvas.getBoundingClientRect(), a = w2s(w.reference_line[0]), b = w2s(w.reference_line[1]), pad = Math.max(8, (w.thickness || 100) * S.view.zoom);
+    return { left: cr.left + Math.min(a[0], b[0]) - pad, top: cr.top + Math.min(a[1], b[1]) - pad, right: cr.left + Math.max(a[0], b[0]) + pad, bottom: cr.top + Math.max(a[1], b[1]) + pad };
+  }
+  function gdFlipRect() {
+    var h = (S.doorHandles || []).filter(function (x) { return x.action === 'wflip'; })[0]; if (!h || !canvas) return null;
+    var cr = canvas.getBoundingClientRect(); return { left: cr.left + h.x - 15, top: cr.top + h.y - 15, right: cr.left + h.x + 15, bottom: cr.top + h.y + 15 };
+  }
+  var GD_CMDS = {
+    draw: 'W / PL Free Wall  ·  P Polyline  ·  RO Room  ·  DO Door  ·  WI Window  ·  CI Circle  ·  A Arc  ·  ME Measure  ·  DI Dimension',
+    modify: 'M Move  ·  CO Copy  ·  MI Mirror  ·  O Offset  ·  TR Trim  ·  EX Extend  ·  F Fillet  ·  CH Chamfer  ·  BR Break  ·  AL Align  ·  SP Split  ·  G Group  ·  UG Ungroup  ·  D Delete  ·  U Undo',
+    view: 'Z Zoom (Enter = realtime, E = extents)  ·  ZE Zoom extents  ·  DT Dimensions on / off  ·  FS Full screen  ·  SE Select',
+    file: 'S Save  ·  T Time worked  ·  TE Time sheet → Excel  ·  PR Print / Preview  ·  PDF Convert PDF → plan'
+  };
+  /* step: [id, tone, targets, title, words, state]; a target is a selector, a list of selectors (one box round all), or a function → rect */
+  var GUIDE_CHAPTERS = [
+    { key: 'screen', title: 'The screen', icon: '🖥', steps: [
+      ['info', 'pink', ['.pfp-mpinfo', '#fpjTitle'], 'The plan', 'This line shows the plan you are drawing: its revision, the level, how many rooms and the total area. It updates as you draw.'],
+      ['levels', 'blue', ['.pfp-lvlbar'], 'Levels', 'Each floor is an artboard. Tap a level to work on it, add a level, or duplicate one. Below shows the floor underneath as a light ghost to trace over.'],
+      ['select', 'purple', ['[data-tool="select"]'], 'Select', 'Tap a wall, room, door or window to edit it, or drag it to move it. Drag a box on empty floor: left to right takes what is fully inside, right to left takes everything it touches.'],
+      ['room', 'green', ['[data-tool="room-rect"]'], 'Room', 'Drag a rectangle where the room goes, or pick an L, U or T shape. The walls are built for you.'],
+      ['wall', 'orange', ['[data-tool="free-wall"]'], 'Free Wall', 'Tap where a wall starts, then tap each corner. Type a length in metres for an exact wall. F8 keeps it at ninety degrees, and C closes the room.'],
+      ['curves', 'pink', [['[data-tool="circle"]', '[data-tool="arc"]']], 'Circle and Arc', 'Circle: tap the centre, then a point on the circle, or type the radius. Arc: tap the start, a second point and the end. They snap to endpoints, middles, corners and the nearest point.'],
+      ['openings', 'blue', [['[data-tool="door"]', '[data-tool="window"]', '[data-tool="opening"]']], 'Doors, windows, openings', 'Pick the type, then tap a wall to place it. Drag it along the wall to move it; the arrows on a selected door flip it.'],
+      ['measure', 'purple', [['[data-tool="area-measure"]', '[data-tool="smart-dim"]']], 'Measure and Dimension', 'Measure an area by tapping its corners. Dimension: tap two points, then where the line goes. A dimension on a wall stays locked to it.'],
+      ['objects', 'green', ['[data-role="objects"]'], 'Objects', 'Furniture, kitchen and bathroom fixtures, columns. Tap one to place it in the plan.'],
+      ['snap', 'yellow', ['[data-role="snap"]'], 'Snap', 'With snap on, points land exactly on corners, wall ends, midpoints and wall faces. Tap to turn it off for free placing.'],
+      ['modify', 'orange', ['[data-role="modify"]'], 'Modify', 'Trim, Extend, Break, Offset, Fillet, Chamfer, Align, Group, Move, Copy and Mirror, like in AutoCAD. Each one tells you what to tap next.'],
+      ['undo', 'slate', [['.pfp-left .pfp-mpb[title="Undo"]', '.pfp-left .pfp-mpb[title="Redo"]']], 'Undo and Redo', 'Every change can be undone, one step at a time. Control Z undoes, Control Y redoes.'],
+      ['canvas', 'blue', ['.pfp-canvas'], 'The drawing board', 'Your plan. The mouse wheel zooms, the middle button pans. Arrow keys move what is selected: ten millimetres, with Shift a hundred, with Control one metre.'],
+      ['prompt', 'green', ['.pfp-mpcmd'], 'What to do next', 'This line always tells you the next step of the tool you are using. When in doubt, read it.'],
+      ['command', 'purple', ['.pfp-cmdbar'], 'Command line', 'Type a shortcut and press Enter or Space, like in AutoCAD. The Command line chapter lists them all.'],
+      ['tutorial', 'green', ['[data-role="tutorial"]'], 'Tutorial', 'Plays an animated, narrated lesson of the tool that is active. Try it with Fillet.'],
+      ['props', 'pink', ['[data-role="props"]'], 'Properties', 'Everything about the selected item: type, thickness, height, side, lock.'],
+      ['look', 'orange', ['[data-role="theme"]'], 'Look', 'Choose how the plan looks on screen and on paper.'],
+      ['print', 'blue', ['[data-role="print"]'], 'Print', 'A print preview on a sheet with the title block, scale and north arrow, ready for the report or a PDF.'],
+      ['dims', 'purple', [['[data-role="dims"]', '[data-role="roomdims"]', '[data-role="dimsclear"]']], 'Dimensions', 'Show the outside dimensions, room dimensions or all of them; place width and depth in every room; or clear them.'],
+      ['north', 'yellow', ['[data-role="north"]'], 'North', 'Set where north is; the arrow goes on the plan and the print.'],
+      ['full', 'slate', ['[data-role="fullscreen"]'], 'Full screen', 'Use the whole screen for drawing. Escape comes back.'],
+      ['settings', 'green', ['[data-role="more"]'], 'Settings', 'Everything else: fit to screen, load a drawing to trace, convert a PDF, revisions, wall defaults and more. The Settings chapter goes through the list.'],
+      ['zoom', 'green', ['.pfp-zoomctl'], 'Zoom', 'Zoom in and out, and the save button. Z then E on the command line fits the whole plan.'],
+      ['3d', 'blue', ['#fpj3d'], '3D', 'See the plan in three dimensions, with real wall heights, doors and windows.'],
+      ['close', 'orange', ['#fpjClose'], 'Save and close', 'Saves the plan to the job and closes the editor. The plan also saves itself while you work.']
+    ] },
+    { key: 'draw', title: 'Drawing a plan', icon: '✎', steps: [
+      ['room-rect', 'green', ['[data-mp-shape="rect"]'], 'Rectangle room', 'Pick Rectangle and drag across the plan. The room and its four walls appear, with the size shown while you drag.', 'tool:room-rect'],
+      ['room-shapes', 'blue', [['[data-mp-shape="L"]', '[data-mp-shape="U"]', '[data-mp-shape="T"]']], 'L, U and T rooms', 'Pick a shape and tap the plan to drop it. Then drag any wall to size the room.', 'tool:room-rect'],
+      ['room-outline', 'purple', ['[data-mp-shape="outline"]'], 'Outline', 'For any other shape, tap each corner of the room, and tap the first corner again to close it.', 'tool:room-rect'],
+      ['room-fill', 'orange', ['[data-mp-shape="fill"]'], 'Fill space', 'Walls already there? Tap inside a closed space, and the room comes back with its name, size and area. No new walls are made.', 'tool:room-rect'],
+      ['fw-type', 'pink', ['[data-fw="type"]'], 'Wall type', 'Free Wall draws one wall after the other. This is the type of wall you are drawing, with its thickness. Tap it to pick another type.', 'tool:free-wall'],
+      ['fw-len', 'blue', ['[data-fw="len"]'], 'Type a length', 'Tap here, or start typing digits, to give the exact length of the next wall in metres.', 'tool:free-wall'],
+      ['fw-ortho', 'green', ['[data-fw="ortho"]'], 'Ortho', 'Ortho keeps the walls straight, at ninety degrees. F8 turns it on and off.', 'tool:free-wall'],
+      ['fw-prompt', 'purple', ['.pfp-mpcmd'], 'Drawing the walls', 'Tap where the wall starts, then tap each corner. C closes the shape back to the start, and Escape ends the wall.', 'tool:free-wall'],
+      ['circle', 'green', [['.pfp-mpcmd', '[data-tool="circle"]']], 'Circle', 'Tap the centre, then a point on the circle, or type the radius in metres and press Enter. The circle is made of wall pieces grouped together.', 'tool:circle'],
+      ['arc', 'orange', [['.pfp-mpcmd', '[data-tool="arc"]']], 'Arc', 'Tap the start, a second point on the arc, and the end. Or tap the start, press Enter, tap the end and pull out the bulge; Enter again gives a half circle.', 'tool:arc'],
+      ['doors', 'blue', ['.pfp-mpstrip'], 'Door types', 'Door, double, sliding, garage, or a plain opening, each with its usual width. Pick one, then tap a wall to place it.', 'tool:door'],
+      ['door-move', 'pink', ['.pfp-mpcmd'], 'Moving a door', 'Drag a door along its wall to move it. Select it, and its arrows flip the way it swings.', 'tool:door'],
+      ['windows', 'green', ['.pfp-mpstrip'], 'Window types', 'Standard, wide, small and French windows. Pick one and tap a wall; the window cuts its wall, in the plan and in 3D.', 'tool:window'],
+      ['measure', 'purple', ['.pfp-mpstrip'], 'Measure an area', 'Tap the corners of any area to measure it. Type size takes width times length, or square metres. Undo corner takes back the last point, and Finish closes the area.', 'tool:area-measure'],
+      ['dim', 'yellow', [['.pfp-mpcmd', '[data-tool="smart-dim"]']], 'Dimension', 'Tap two points, then tap where the dimension line goes. A dimension placed on a wall stays locked to it.', 'tool:smart-dim'],
+      ['lib', 'green', ['.pfp-mplib'], 'Objects', 'Furniture and fixtures, by category. Tap one to place it in the plan, then drag it where it goes, and turn it with Rotate.', 'lib']
+    ] },
+    { key: 'modify', title: 'Modify tools', icon: '✂', steps: [
+      ['md-trim', 'pink', ['[data-md="trim"]'], 'Trim', 'Tap the part of a wall you want to cut away. It is cut back to the walls that cross it.', 'tool:trim'],
+      ['md-extend', 'blue', ['[data-md="extend"]'], 'Extend', 'Tap a wall near the end you want to grow. It grows until it meets the next wall.', 'tool:trim'],
+      ['md-mextend', 'purple', ['[data-md="mextend"]'], 'Multi-Extend', 'Drag a box over several wall ends, and they all extend to the next wall in one go.', 'tool:trim'],
+      ['md-break', 'green', ['[data-md="break"]'], 'Break', 'Tap a wall where you want a gap. Tap Break a second time to set the width of the gap.', 'tool:trim'],
+      ['md-offset', 'orange', ['[data-md="offset"]'], 'Offset', 'A parallel copy of a wall, at a distance. It asks for the clear gap first, then tap the wall and the side.', 'tool:trim'],
+      ['md-fillet', 'pink', ['[data-md="fillet"]'], 'Fillet', 'Rounds the corner between two walls with a radius; zero gives a clean, sharp corner. The Tutorial button shows it animated.', 'tool:trim'],
+      ['md-chamfer', 'blue', ['[data-md="chamfer"]'], 'Chamfer', 'Cuts the corner between two walls at an angle, with two distances.', 'tool:trim'],
+      ['md-align', 'purple', ['[data-md="align"]'], 'Align', 'Tap a line to align to, then the item to line up with it.', 'tool:trim'],
+      ['md-group', 'green', ['[data-md="group"]'], 'Group', 'The selected items become one group: they select and move together. Tap it again to ungroup.', 'tool:trim'],
+      ['md-move', 'orange', ['[data-md="move"]'], 'Move', 'Select first, then tap a base point and the point where it goes. Snap makes it land exactly.', 'tool:trim'],
+      ['md-copy', 'yellow', ['[data-md="copy"]'], 'Copy', 'Like Move, but every tap places another copy. Escape when you have enough.', 'tool:trim'],
+      ['md-mirror', 'slate', ['[data-md="mirror"]'], 'Mirror', 'Tap two points for the mirror line; the selection is flipped across it.', 'tool:trim'],
+      ['md-line', 'green', ['.pfp-mpcmd', '#pfp-mdhelp', '.pfp-rib'], 'While a tool runs', 'The line at the bottom always says the next tap. Escape leaves the tool and goes back to Select.', 'tool:trim']
+    ] },
+    { key: 'select', title: 'Selecting and editing', icon: '↖', steps: [
+      ['sel-how', 'blue', ['.pfp-canvas'], 'Selecting', 'Tap an item to select it; Shift and tap adds more. Drag a box on empty floor: left to right takes what is fully inside, right to left takes everything the box touches.', 'sel'],
+      ['sel-wall', 'orange', [gdSelWallRect], 'The selected wall', 'A selected item is drawn in gold. Drag it to move it.', 'sel'],
+      ['sel-flip', 'green', [gdFlipRect], 'Flip in place', 'The round arrow beside a selected wall flips it to the other side of its line, in place, without moving the wall.', 'sel'],
+      ['sel-list', 'purple', ['.pfp-selhdr'], 'Selected', 'Under Selected, the left bar shows what you can do with the selection. Buttons that do not apply are dimmed.', 'sel'],
+      ['sel-rotate', 'pink', ['[data-sel="rotate"]'], 'Rotate', 'Turns one room or one object.', 'sel'],
+      ['sel-del', 'orange', ['[data-sel="del"]'], 'Delete', 'Deletes the selection. Undo brings it back. The Delete key, or D on the command line, does the same.', 'sel'],
+      ['sel-dup', 'blue', ['[data-sel="dup"]'], 'Duplicate', 'Makes a copy of the selected room or object beside it; for walls it starts Copy.', 'sel'],
+      ['sel-group', 'green', [['[data-sel="group"]', '[data-sel="ungroup"]']], 'Group and Ungroup', 'Group keeps the selected items together; Ungroup lets them go again.', 'sel'],
+      ['sel-split', 'purple', ['[data-sel="split"]'], 'Split', 'Splits a room in two, or cuts a wall in two where you tap.', 'sel'],
+      ['sel-merge', 'yellow', ['[data-sel="merge"]'], 'Merge', 'Select one room, then tap the room to join it with: they become one room.', 'sel'],
+      ['sel-labels', 'pink', ['[data-sel="labels"]'], 'Labels', 'What the room labels show: name, width times depth, area, and the units.', 'sel'],
+      ['sel-details', 'blue', ['[data-sel="details"]'], 'Details', 'The details of a room for the report, or the properties of anything else.', 'sel'],
+      ['sel-props', 'green', ['[data-role="props"]'], 'Properties', 'Every property of the selection: type, thickness, height, side, and lock. Change a value and the plan follows.', 'sel'],
+      ['sel-nudge', 'yellow', ['.pfp-canvas'], 'Nudge with the arrow keys', 'The arrow keys move the selection ten millimetres; with Shift a hundred, with Control one metre. Each press can be undone.', 'sel'],
+      ['sel-ctx', 'pink', ['.pfp-canvas'], 'Right-click', 'Right-click an item, or the selection, for its menu: properties, group, delete and more.', 'sel']
+    ] },
+    { key: 'settings', title: 'The Settings menu', icon: '⚙', steps: [
+      ['st-fit', 'blue', ['[data-mi="fit"]'], 'Fit to screen', 'Zooms so the whole plan fits on the screen.', 'more'],
+      ['st-walls', 'green', ['[data-mi="walls"]'], 'Walls from rooms', 'Builds the walls around rooms that do not have them yet.', 'more'],
+      ['st-photo', 'purple', ['[data-mi="photo"]'], 'Photo pin', 'Pins a site photo to the spot on the plan where it was taken.', 'more'],
+      ['st-labels', 'pink', ['[data-mi="labels"]'], 'Labels and area', 'What the room labels show: width times height, square metres, and the units.', 'more'],
+      ['st-show', 'yellow', ['[data-mi="show"]'], 'Show or hide the drawing', 'Shows or hides the drawing you are tracing over.', 'more'],
+      ['st-load', 'orange', ['[data-mi="load"]'], 'Load image or PDF', 'Loads a sketch, a photo or a PDF to trace over.', 'more'],
+      ['st-convert', 'blue', ['[data-mi="convert"]'], 'Convert PDF to plan', 'Reads a PDF floor plan and turns it into walls, doors, windows and rooms, to scale.', 'more'],
+      ['st-lock', 'slate', ['[data-mi="lock"]'], 'Lock the floor', 'Locks every item on this floor, so nothing moves by accident. Tap again to unlock.', 'more'],
+      ['st-issue', 'green', ['[data-mi="issue"]'], 'Issue new revision', 'Starts the next revision of the plan. The revision number shows in the title and on the print.', 'more'],
+      ['st-merge', 'purple', ['[data-mi="merge"]'], 'Merge double walls', 'Where two walls lie on top of each other, they become one.', 'more'],
+      ['st-liveable', 'pink', ['[data-mi="liveable"]'], 'Liveable area', 'Sets which spaces count toward the liveable area, and by how many percent.', 'more'],
+      ['st-wall', 'orange', ['[data-mi="wall"]'], 'Wall defaults', 'The width and height of new walls.', 'more'],
+      ['st-smart', 'yellow', ['[data-mi="smart"]'], 'Smart snap', 'Corner snapping for rooms, on or off.', 'more'],
+      ['st-adv', 'slate', ['[data-mi="advanced"]'], 'Advanced tools', 'Switches to the full advanced toolbar, for expert work. The same item comes back here.', 'more']
+    ] },
+    { key: 'command', title: 'The command line', icon: '⌨', steps: [
+      ['cmd-bar', 'purple', ['.pfp-cmdbar'], 'The command line', 'Click here, or just start typing on the plan, then press Enter or Space, like in AutoCAD. Enter on an empty line repeats the last command. As you type, the matching commands are listed above it.', 'cmd:'],
+      ['cmd-draw', 'green', ['.pfp-cmdbar [data-cmd="hint"]'], 'Drawing commands', 'W or P L for Free Wall, P for a polyline, R O for a room, D O door, W I window, C I circle, A arc, M E measure, and D I dimension.', 'cmd:draw'],
+      ['cmd-modify', 'orange', ['.pfp-cmdbar [data-cmd="hint"]'], 'Modify commands', 'M move, C O copy, M I mirror, O offset, T R trim, E X extend, F fillet, C H chamfer, B R break, A L align, S P split, G group, U G ungroup, D delete, and U undo.', 'cmd:modify'],
+      ['cmd-view', 'blue', ['.pfp-cmdbar [data-cmd="hint"]'], 'View commands', 'Z for zoom: then Enter zooms with the wheel or by dragging, and E fits the whole plan. D T turns dimensions on and off, F S is full screen, S E is Select.', 'cmd:view'],
+      ['cmd-file', 'pink', ['.pfp-cmdbar [data-cmd="hint"]'], 'Save, time and print', 'S saves. T shows the time worked on this drawing, day by day, and T E exports that time sheet to Excel. P R prints, and P D F converts a PDF into a plan.', 'cmd:file']
+    ] },
+    { key: 'output', title: 'Levels, print and 3D', icon: '🖨', steps: [
+      ['lv-tab', 'blue', ['.pfp-lvl-tab.active', '.pfp-lvl-tab'], 'Artboards', 'Each floor of the building is an artboard. Tap one to draw on it; double-tap to rename it. The cross deletes it.'],
+      ['lv-add', 'green', ['[data-lvl="add"]'], 'Add a level', 'Adds an empty artboard above, for the next storey.'],
+      ['lv-dup', 'purple', ['[data-lvl="dup"]'], 'Duplicate', 'Copies this storey onto a new artboard above, so the walls line up.'],
+      ['lv-below', 'orange', ['[data-lvl="below"]'], 'Below', 'Shows the floor underneath as a light ghost, to trace the walls above it.'],
+      ['out-dims', 'purple', ['[data-role="dims"]'], 'Dimensions', 'Tap to go through the modes: off, outside dimensions, room dimensions, and all of them.'],
+      ['out-roomdims', 'pink', [['[data-role="roomdims"]', '[data-role="dimsclear"]']], 'Room dims and Clear dims', 'Room dims places width and depth in every room. Clear dims removes every dimension on this floor; Undo brings them back.'],
+      ['out-north', 'yellow', ['[data-role="north"]'], 'North', 'Turn the north arrow to where north really is. It goes on the plan and the print.'],
+      ['out-print', 'blue', ['[data-role="print"]'], 'Print', 'The plan on a sheet, with the title block, scale and north arrow. Print it, or save it as a PDF for the report.'],
+      ['out-3d', 'green', ['#fpj3d'], '3D', 'The plan in three dimensions, with the real wall heights, doors and windows.'],
+      ['out-save', 'orange', ['#fpjClose', '.pfp-zoomctl'], 'Save and close', 'Saves the plan to the job and closes the editor. It also saves itself while you work, and S on the command line saves at any time.'],
+      ['out-end', 'pink', ['[data-role="guide"]'], 'That is the tour', 'This button brings the guide back at any time, chapter by chapter. Tutorial, next to it, shows a tool animated.']
+    ] }
   ];
+  function gdFind(sel) { return document.querySelector('#fpjOverlay ' + sel) || (root && root.querySelector(sel)) || document.querySelector(sel); }
   function gVisible(e) { if (!e || !e.getBoundingClientRect) return null; var r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return null; var cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none') return null; if (r.right < 0 || r.bottom < 0 || r.left > window.innerWidth || r.top > window.innerHeight) return null; return r; }
   function gRect(targets) {
     for (var i = 0; i < targets.length; i++) {
-      var t = targets[i], list = Array.isArray(t) ? t : [t], box = null;
-      list.forEach(function (sel) { var e = document.querySelector('#fpjOverlay ' + sel) || document.querySelector(sel), r = gVisible(e); if (!r) return; box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+      var t = targets[i], box = null;
+      if (typeof t === 'function') { try { box = t(); } catch (e) { box = null; } if (box && box.right - box.left > 1 && box.bottom - box.top > 1) return box; continue; }
+      (Array.isArray(t) ? t : [t]).forEach(function (sel) { var r = gVisible(gdFind(sel)); if (!r) return; box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
       if (box) return box;
     }
     return null;
   }
-  function guideStop() {
+  /* the state a step needs — entered when the tour gets there, left when it moves on or ends */
+  function gdEnter(g, st) {
+    if (!st) return;
+    if (st.indexOf('tool:') === 0) { var t = st.slice(5); if (S.tool !== t) setTool(t); var mh = document.getElementById('pfp-mdhelp'); if (mh) mh.remove(); return; }   // the tool's own help card would cover the tour
+    if (st === 'lib') { if (!(canvas && canvas.parentElement.querySelector('.pfp-mplib'))) mpLibrary(); return; }
+    if (st === 'more') { var mb = gdFind('[data-role="more"]'), mm = root && root.querySelector('.pfp-mpmore'); if (mm && !mm.classList.contains('show') && mb) mb.click(); return; }
+    if (st === 'sel') {
+      if (S.tool !== 'select') setTool('select');
+      if (!S.selection.length) { var w = AW().filter(function (x) { return E.isSolidWall(x) && !x.locked; })[0] || AW()[0]; if (w) { S.selection = [{ type: 'wall', id: w.id }]; S.selectedId = w.id; g.selMade = true; refreshAll(); } }
+      return;
+    }
+    if (st.indexOf('cmd:') === 0) {
+      mpCmdBar(); var h = root && root.querySelector('.pfp-cmdbar [data-cmd="hint"]'); if (!h) return;
+      var k = st.slice(4); if (k) h.textContent = GD_CMDS[k]; else mpCmdHint(''); h.style.display = 'block';
+      if (root) root.classList.add('pfp-gd-cmd');   // the prompt line sits where the list opens: hide it meanwhile
+      var cb = h.parentElement; cb.style.opacity = ''; cb.style.pointerEvents = '';   // §CMD-YIELD may still have it hidden from a selection popup
+    }
+  }
+  function gdLeave(g, st) {
+    if (!st) return;
+    if (st === 'lib') { var l = canvas && canvas.parentElement.querySelector('.pfp-mplib'); if (l) l.remove(); }
+    else if (st === 'more') { var mm = root && root.querySelector('.pfp-mpmore'); if (mm) mm.classList.remove('show'); }
+    else if (st === 'sel') { if (g.selMade) { g.selMade = false; S.selection = []; S.selectedId = null; refreshAll(); try { mpCmdYield(); } catch (e) {} } }
+    else if (st.indexOf('cmd:') === 0) { var h = root && root.querySelector('.pfp-cmdbar [data-cmd="hint"]'); if (h) { h.style.display = 'none'; mpCmdHint(''); } if (root) root.classList.remove('pfp-gd-cmd'); }
+  }
+  function guideStop(msg) {
     var g = S.guide; S.guide = null; if (!g) return;
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} try { if (g.audio) g.audio.pause(); } catch (e) {}
     if (g.timer) clearTimeout(g.timer); if (g.raf) cancelAnimationFrame(g.raf);
+    try { gdLeave(g, g.state); } catch (e) {}
+    try { if (g.tool0 && S.tool !== g.tool0) setTool(g.tool0); } catch (e) {}
     if (g.el && g.el.parentNode) g.el.parentNode.removeChild(g.el);
     document.removeEventListener('keydown', g.esc, true); window.removeEventListener('resize', g.place);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-role="guide"]'), function (b) { b.classList.remove('pfp-guide-on'); });
-    setStatus('INTERACTIVE-GUIDE closed.');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-role="guide"]'), function (b) { b.classList.remove('pfp-guide-on'); b.style.removeProperty('background'); b.style.removeProperty('color'); });
+    if (msg !== '') setStatus(msg || 'INTERACTIVE-GUIDE closed — the ◎ button brings it back.');
   }
-  function guide() {
-    if (S.guide) { guideStop(); return; }
+  /* guide() → the chapter list · guide('all') → every chapter · guide('<chapter key>') → that chapter */
+  function guide(which) {
+    if (S.guide && !which) { guideStop(); return; }
+    if (S.guide) guideStop('');
     if (S.tut) tutStop();
-    var steps = GUIDE_STEPS.slice();
-    steps.forEach(function (st) { var tf = tutFetch(st[4]); if (tf) tf.catch(function () {}); });   // all of Laura's lines at once
     var el = document.createElement('div'); el.className = 'pfp-gd'; el.innerHTML = '<div class="pfp-gd-ring"></div><div class="pfp-gd-card" role="dialog" aria-label="INTERACTIVE-GUIDE"><div class="pfp-gd-tail"></div>' +
-      '<div style="display:flex;align-items:center;gap:8px;"><span class="pfp-gd-badge"></span><span class="pfp-gd-title"></span><span class="pfp-gd-of"></span></div>' +
+      '<div class="pfp-gd-chap"></div><div style="display:flex;align-items:center;gap:8px;"><span class="pfp-gd-badge"></span><span class="pfp-gd-title"></span><span class="pfp-gd-of"></span></div>' +
       '<div class="pfp-gd-body"></div><div class="pfp-gd-track"><div class="pfp-gd-fill"></div></div>' +
-      '<div style="display:flex;gap:5px;margin-top:8px;"><button type="button" class="pfp-gd-btn" data-g="back">‹ Back</button><button type="button" class="pfp-gd-btn" data-g="pause">❚❚ Pause</button><button type="button" class="pfp-gd-btn" data-g="next">Next ›</button><span style="flex:1"></span><button type="button" class="pfp-gd-btn" data-g="mute" title="Voice on / off">🔊</button><button type="button" class="pfp-gd-btn" data-g="close" title="Close (Esc)">✕</button></div></div>';
+      '<div style="display:flex;gap:4px;margin-top:8px;"><button type="button" class="pfp-gd-btn" data-g="back">‹ Back</button><button type="button" class="pfp-gd-btn" data-g="pause">❚❚ Pause</button><button type="button" class="pfp-gd-btn" data-g="next">Next ›</button><span style="flex:1"></span><button type="button" class="pfp-gd-btn" data-g="chapters" title="Chapters">☰</button><button type="button" class="pfp-gd-btn" data-g="mute" title="Voice on / off">🔊</button><button type="button" class="pfp-gd-btn" data-g="close" title="Close (Esc)">✕</button></div></div>' +
+      '<div class="pfp-gd-menu" role="dialog" aria-label="INTERACTIVE-GUIDE chapters"></div>';
     document.body.appendChild(el);
-    var ring = el.querySelector('.pfp-gd-ring'), card = el.querySelector('.pfp-gd-card');
-    var g = S.guide = { el: el, i: -1, paused: false, muted: false, t0: 0, held: 0, spokeDone: false };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-role="guide"]'), function (b) { b.classList.add('pfp-guide-on'); });
-    function avail(i) { return !!gRect(steps[i][2]); }
-    function nextIdx(from, dir) { for (var i = from + dir; i >= 0 && i < steps.length; i += dir) if (avail(i)) return i; return -1; }
+    var ring = el.querySelector('.pfp-gd-ring'), card = el.querySelector('.pfp-gd-card'), menu = el.querySelector('.pfp-gd-menu');
+    var g = S.guide = { el: el, i: -1, steps: [], paused: false, muted: false, held: 0, spokeDone: false, state: null, tool0: S.tool, mode: 'menu' };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-role="guide"]'), function (b) { b.classList.add('pfp-guide-on'); b.style.setProperty('background', '#ff00ff', 'important'); b.style.setProperty('color', '#1a001a', 'important'); });   // inline: a Look theme's hover rule must not win
+    function stepsOf(keys) {
+      var out = [];
+      GUIDE_CHAPTERS.forEach(function (ch, ci) { if (keys.indexOf(ch.key) === -1) return; ch.steps.forEach(function (s, si) { out.push({ ch: ch, ci: ci, si: si, id: s[0], tone: s[1], targets: s[2], title: s[3], say: s[4], state: s[5] || null }); }); });
+      return out;
+    }
+    function setState(st) { if (g.state === st) { gdEnter(g, st); return; } var old = g.state; g.state = st; gdLeave(g, old); gdEnter(g, st); }
+    function hush() { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} try { if (g.audio) g.audio.pause(); } catch (e) {} g.audioOn = false; }
+    function showMenu() {
+      g.mode = 'menu'; g.i = -1; if (g.timer) { clearTimeout(g.timer); g.timer = null; } hush(); setState(null);
+      el.dataset.mode = 'menu'; el.dataset.ready = '1';
+      var total = 0; GUIDE_CHAPTERS.forEach(function (c) { total += c.steps.length; });
+      menu.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"><span class="pfp-gd-badge">◎</span><span class="pfp-gd-title">INTERACTIVE-GUIDE</span><span style="flex:1"></span><button type="button" class="pfp-gd-btn" data-g="close" title="Close (Esc)">✕</button></div>' +
+        '<div class="pfp-gd-body" style="margin:4px 0 10px;">A narrated tour of SIGMA Floorplan. Watch it all, or pick a chapter. The guide shows each part of the screen and opens what it explains; everything is put back when it ends.</div>' +
+        '<button type="button" class="pfp-gd-ch pfp-gd-all" data-ch="all"><span>▶</span><b>The whole guide</b><small>' + GUIDE_CHAPTERS.length + ' chapters · ' + total + ' steps · about ' + Math.round(total * 8 / 60) + ' min</small></button>' +
+        GUIDE_CHAPTERS.map(function (c, i) { return '<button type="button" class="pfp-gd-ch" data-ch="' + c.key + '"><span>' + c.icon + '</span><b>' + (i + 1) + '. ' + c.title + '</b><small>' + c.steps.length + ' steps</small></button>'; }).join('');
+      setStatus('INTERACTIVE-GUIDE: pick a chapter, or watch the whole guide.');
+    }
+    function run(keys) {
+      g.steps = stepsOf(keys); g.mode = 'tour'; g.keys = keys; el.dataset.mode = 'tour'; el.dataset.ready = '0'; g.i = -1;
+      setStatus('INTERACTIVE-GUIDE — Next / Back, Pause, ☰ chapters, or Esc to close.');
+      show(0, 1);
+    }
     g.place = function () {
-      if (S.guide !== g || g.i < 0) return;
-      var st = steps[g.i], r = gRect(st[2]); if (!r) return;
+      if (S.guide !== g || g.mode !== 'tour' || g.i < 0) return;
+      var st = g.steps[g.i]; if (st.state === 'more' || st.state === 'lib') gdEnter(g, st.state);   // a tap on the card closes that menu: open it again
+      var r = gRect(st.targets); if (!r) return;
       var pad = 6, L = r.left - pad, T = r.top - pad, Wd = r.right - r.left + 2 * pad, Ht = r.bottom - r.top + 2 * pad;
       ring.style.left = L + 'px'; ring.style.top = T + 'px'; ring.style.width = Wd + 'px'; ring.style.height = Ht + 'px';
       var cw = card.offsetWidth || 340, ch = card.offsetHeight || 170, vw = window.innerWidth, vh = window.innerHeight, gap = 16, side, cx, cy;
       if (r.right + gap + cw < vw - 8) { side = 'right'; cx = r.right + gap + pad; cy = (r.top + r.bottom) / 2 - ch / 2; }
       else if (r.left - gap - cw > 8) { side = 'left'; cx = r.left - gap - pad - cw; cy = (r.top + r.bottom) / 2 - ch / 2; }
       else if (r.bottom + gap + ch < vh - 8) { side = 'bottom'; cx = (r.left + r.right) / 2 - cw / 2; cy = r.bottom + gap + pad; }
-      else { side = 'top'; cx = (r.left + r.right) / 2 - cw / 2; cy = r.top - gap - pad - ch; }
+      else if (r.top - gap - ch > 8) { side = 'top'; cx = (r.left + r.right) / 2 - cw / 2; cy = r.top - gap - pad - ch; }
+      else { side = 'none'; cx = r.left + 24; cy = r.top + 24; }   // a target as big as the screen (the drawing board): the card sits inside it
       cx = Math.max(8, Math.min(vw - cw - 8, cx)); cy = Math.max(8, Math.min(vh - ch - 8, cy));
       card.dataset.side = side; card.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(cy) + 'px)';
       var tail = card.querySelector('.pfp-gd-tail');
       if (side === 'left' || side === 'right') { tail.style.top = Math.max(14, Math.min(ch - 28, (r.top + r.bottom) / 2 - cy - 7)) + 'px'; tail.style.left = ''; }
       else { tail.style.left = Math.max(14, Math.min(cw - 28, (r.left + r.right) / 2 - cx - 7)) + 'px'; tail.style.top = ''; }
     };
-    function show(i) {
+    function show(i, dir, retried) {
       if (S.guide !== g) return;
-      if (g.timer) clearTimeout(g.timer);
-      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} try { if (g.audio) g.audio.pause(); } catch (e) {}
-      if (i < 0) { guideStop(); setStatus('INTERACTIVE-GUIDE finished — tap it again to watch from the start.'); return; }
-      var first = g.i < 0, st = steps[i]; g.i = i; g.t0 = performance.now(); g.held = 0; g.spokeDone = false; g.say = st[4];
-      var col = GUIDE_TONE[st[1]] || '#ec4899'; el.style.setProperty('--gd', col); el.dataset.fly = first ? '0' : '1';
-      var n = 0, k = 0; steps.forEach(function (s2, j) { if (avail(j)) { n++; if (j <= i) k = n; } });
-      card.querySelector('.pfp-gd-badge').textContent = k; card.querySelector('.pfp-gd-title').textContent = st[3]; card.querySelector('.pfp-gd-of').textContent = k + ' / ' + n;
-      card.querySelector('.pfp-gd-body').textContent = st[4];
-      card.querySelector('[data-g="back"]').disabled = nextIdx(i, -1) < 0;
+      if (g.timer) { clearTimeout(g.timer); g.timer = null; }
+      hush();
+      if (i < 0) i = 0;
+      if (i >= g.steps.length) { var ks = g.keys || []; guideStop(ks.length > 1 ? 'INTERACTIVE-GUIDE finished — well done. The ◎ button brings it back, chapter by chapter.' : 'Chapter finished — the ◎ button has the other chapters.'); return; }
+      var st = g.steps[i];
+      setState(st.state);
+      st.targets.forEach(function (t) {   // a button at the bottom of a long bar, strip or menu: scroll it into view first
+        var sel = Array.isArray(t) ? t[0] : t, e2 = typeof sel === 'string' && gdFind(sel), box = e2 && e2.closest && e2.closest('.pfp-mpbar,.pfp-rib,.pfp-mpmore,.pfp-mplib');
+        if (box && e2.scrollIntoView) try { e2.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (er) {}
+      });
+      if (!gRect(st.targets)) {
+        if (!retried) { g.timer = setTimeout(function () { g.timer = null; show(i, dir, true); }, 160); return; }   // the strip or menu is still being drawn
+        if (dir < 0 && i === 0) return show(0, 1);
+        return show(i + dir, dir);
+      }
+      var first = g.i < 0 || el.dataset.ready !== '1'; g.i = i; g.held = 0; g.last = 0; g.spokeDone = false;
+      var col = GUIDE_TONE[st.tone] || '#ec4899'; el.style.setProperty('--gd', col); el.dataset.fly = first ? '0' : '1';
+      var n = st.ch.steps.length;
+      card.querySelector('.pfp-gd-chap').textContent = st.ch.icon + '  ' + (st.ci + 1) + '. ' + st.ch.title.toUpperCase();
+      card.querySelector('.pfp-gd-badge').textContent = st.si + 1; card.querySelector('.pfp-gd-title').textContent = st.title; card.querySelector('.pfp-gd-of').textContent = (st.si + 1) + ' / ' + n;
+      card.querySelector('.pfp-gd-body').textContent = st.say;
+      card.querySelector('[data-g="back"]').disabled = i === 0;
+      card.querySelector('[data-g="next"]').textContent = i === g.steps.length - 1 ? 'Done ✓' : 'Next ›';
       g.place(); el.dataset.ready = '1';
       speak(i);
     }
     function speak(i) {
-      var fin = false, done = function () { if (fin || S.guide !== g || g.i !== i) return; fin = true; g.spokeDone = true; },
-        browser = function () {
-          var ss = window.speechSynthesis; if (!(ss && window.SpeechSynthesisUtterance) || g.muted) { g.spokeDone = true; return; }
-          var u = new SpeechSynthesisUtterance(steps[i][4]), v = tutVoice(); if (v) u.voice = v; u.lang = (v && v.lang) || 'en-US'; u.onend = done; u.onerror = done; g.voice = 'browser';
-          try { ss.cancel(); ss.speak(u); } catch (e) { done(); }
-          setTimeout(done, steps[i][4].length * 85 + 3000);
-        };
-      if (g.muted) { g.spokeDone = true; return; }
-      var pa = tutFetch(steps[i][4]); if (!pa) { browser(); return; }
-      var slow = setTimeout(function () { if (!g.audioOn) browser(); }, 6000); g.audioOn = false;
+      if (g.muted || g.paused) { g.spokeDone = true; return; }
+      var text = g.steps[i].say, fin = false, done = function () { if (fin || S.guide !== g || g.i !== i) return; fin = true; g.spokeDone = true; };
+      var browser = function () {
+        var ss = window.speechSynthesis; if (!(ss && window.SpeechSynthesisUtterance) || g.muted) { g.spokeDone = true; return; }
+        var u = new SpeechSynthesisUtterance(text), v = tutVoice(); if (v) u.voice = v; u.lang = (v && v.lang) || 'en-US'; u.rate = 1; u.onend = done; u.onerror = done; g.voice = 'standard';
+        try { ss.cancel(); ss.speak(u); } catch (e) { done(); }
+        setTimeout(done, text.length * 85 + 3000);   // a browser that never says "end"
+      };
+      var pa = tutFetch(text); if (!pa) { browser(); return; }   // §VOICE: the standard voice unless the cloud voice is switched on
+      var slow = setTimeout(function () { if (!g.audioOn) browser(); }, 6000);
       pa.then(function (src) {
-        if (S.guide !== g || g.i !== i || fin || g.voice === 'browser' && g.audioOn === false && !fin && false) return;
-        clearTimeout(slow); if (S.guide !== g || g.i !== i) return;
-        var au = g.audio = new Audio(src); au.onended = done; au.onerror = function () { browser(); };
-        g.audioOn = true; g.voice = 'laura'; var pp = au.play(); if (pp && pp.catch) pp.catch(function () { g.audioOn = false; browser(); });
-        setTimeout(done, steps[i][4].length * 95 + 5000);
+        clearTimeout(slow); if (S.guide !== g || g.i !== i || fin || g.voice === 'standard') return;
+        var au = g.audio = new Audio(src); au.onended = done; au.onerror = browser;
+        g.audioOn = true; g.voice = 'cloud'; var pp = au.play(); if (pp && pp.catch) pp.catch(function () { g.audioOn = false; browser(); });
+        setTimeout(done, text.length * 95 + 5000);
       }, function () { clearTimeout(slow); if (S.guide === g && g.i === i && !g.audioOn) browser(); });
     }
     function tick(now) {
       if (S.guide !== g) return;
-      if (!g.paused && g.i >= 0) {
-        g.held += now - (g.last || now);
+      if (g.mode === 'tour' && !g.paused && g.i >= 0 && el.dataset.ready === '1') {
+        if (g.last) g.held += now - g.last;
         var hold = (el.dataset.fly === '1' ? GUIDE_FLY : 0) + GUIDE_HOLD, f = Math.min(1, g.held / hold);
         card.querySelector('.pfp-gd-fill').style.transform = 'scaleX(' + f + ')';
-        if (f >= 1 && g.spokeDone && !g.timer) g.timer = setTimeout(function () { g.timer = null; show(nextIdx(g.i, 1)); }, 450);
+        if (f >= 1 && g.spokeDone && !g.timer) g.timer = setTimeout(function () { g.timer = null; show(g.i + 1, 1); }, 450);
         g.place();
       }
       g.last = now; g.raf = requestAnimationFrame(tick);
     }
-    card.addEventListener('click', function (e) {
+    el.addEventListener('click', function (e) {
+      var c = e.target.closest && e.target.closest('[data-ch]');
+      if (c) { e.stopPropagation(); run(c.dataset.ch === 'all' ? GUIDE_CHAPTERS.map(function (x) { return x.key; }) : [c.dataset.ch]); return; }
       var b = e.target.closest && e.target.closest('[data-g]'); if (!b) return; e.stopPropagation();
       var a = b.dataset.g;
       if (a === 'close') guideStop();
-      else if (a === 'next') { var ni = nextIdx(g.i, 1); show(ni); }
-      else if (a === 'back') { var bi = nextIdx(g.i, -1); if (bi >= 0) show(bi); }
-      else if (a === 'pause') { g.paused = !g.paused; b.textContent = g.paused ? '▶ Resume' : '❚❚ Pause'; try { if (g.paused) { window.speechSynthesis && window.speechSynthesis.pause(); if (g.audio) g.audio.pause(); } else { window.speechSynthesis && window.speechSynthesis.resume(); if (g.audio && g.audioOn) g.audio.play().catch(function () {}); } } catch (er) {} }
-      else if (a === 'mute') { g.muted = !g.muted; b.textContent = g.muted ? '🔇' : '🔊'; if (g.muted) { try { window.speechSynthesis && window.speechSynthesis.cancel(); if (g.audio) g.audio.pause(); } catch (er) {} g.spokeDone = true; } }
+      else if (a === 'chapters') showMenu();
+      else if (a === 'next') show(g.i + 1, 1);
+      else if (a === 'back') { if (g.i > 0) show(g.i - 1, -1); }
+      else if (a === 'pause') { g.paused = !g.paused; b.textContent = g.paused ? '▶ Resume' : '❚❚ Pause'; if (g.paused) hush(); else { g.spokeDone = false; speak(g.i); } }
+      else if (a === 'mute') { g.muted = !g.muted; b.textContent = g.muted ? '🔇' : '🔊'; if (g.muted) { hush(); g.spokeDone = true; } }
     });
-    ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'contextmenu'].forEach(function (ev) { card.addEventListener(ev, function (e) { e.stopPropagation(); }); });
-    g.esc = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); guideStop(); } else if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) { e.preventDefault(); e.stopPropagation(); show(nextIdx(g.i, 1)); } else if (e.key === 'ArrowLeft' && !e.target.closest('input,textarea')) { e.preventDefault(); e.stopPropagation(); var bi = nextIdx(g.i, -1); if (bi >= 0) show(bi); } };
+    [card, menu].forEach(function (x) { ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'contextmenu'].forEach(function (ev) { x.addEventListener(ev, function (e) { e.stopPropagation(); }); }); });
+    g.esc = function (e) {
+      var typing = e.target && e.target.closest && e.target.closest('input,textarea,select');
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); guideStop(); }
+      else if (g.mode === 'tour' && !typing && e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); show(g.i + 1, 1); }
+      else if (g.mode === 'tour' && !typing && e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); if (g.i > 0) show(g.i - 1, -1); }
+    };
     document.addEventListener('keydown', g.esc, true); window.addEventListener('resize', g.place);
-    setStatus('INTERACTIVE-GUIDE: a tour of the screen — Next / Back, Pause, or Esc to close.');
-    show(nextIdx(-1, 1)); g.raf = requestAnimationFrame(tick);
+    var keys = which === 'all' ? GUIDE_CHAPTERS.map(function (x) { return x.key; }) : (which && GUIDE_CHAPTERS.some(function (x) { return x.key === which; }) ? [which] : null);
+    if (keys) run(keys); else showMenu();
+    g.raf = requestAnimationFrame(tick);
   }
   function mpGroupInfo() {
     var its = xfItems(), g0 = its.length && its[0].o.group_id;
@@ -104736,7 +104923,7 @@ window.SigmaProFloorplanUI = (function () {
       var x = B(a[1], a[2], function (bt) { mpSelAct(a[0], bt); }); x.dataset.sel = a[0];
     });
     into = setBar;
-    B('◎', 'INTERACTIVE-GUIDE', function () { guide(); }, null, 'guide').title = 'INTERACTIVE-GUIDE — a narrated tour of every part of this screen';   // §GUIDE
+    B('◎', 'INTERACTIVE-GUIDE', function () { guide(); }, null, 'guide').title = 'INTERACTIVE-GUIDE — a narrated tour of SIGMA Floorplan, in chapters';   // §GUIDE
     B(TUT_ICON, 'Tutorial', function () { tutorial(); }, null, 'tutorial').title = 'Tutorial — watch and hear how the active tool works (Fillet when no tool is active)';   // §TUTORIAL
     B('P', 'Properties', function () { mpPropsToggle(); }, null, 'props');
     B('🎨', 'Look', function () { thPicker(); }, null, 'theme');
@@ -104755,6 +104942,7 @@ window.SigmaProFloorplanUI = (function () {
       ['🖼', 'Show / hide drawing', function () { mpCfg.showRef = !mpCfg.showRef; render(); setStatus(mpCfg.showRef ? 'Traced drawing shown under the plan.' : 'Traced drawing hidden.'); }], ['⬆', 'Load image / PDF', function () { pickImage(); }], ['📄', 'Convert PDF → plan — walls, doors, windows, rooms, to scale', function () { more.classList.remove('show'); pdfConvertPick(); }], ['🖨', 'Print / Preview', function () { openPrintPreview(); }], ['🔒', 'Lock / unlock whole floor', function () { mpToggleLockFloor(); }], ['🏷', 'Issue new revision', function () { mpIssueRevision(); }], ['⚙', 'Properties', function () { toggleDrawer(true); }], ['⧈', 'Merge double walls — two walls on top of each other become one', function () { more.classList.remove('show'); mpMergeDoublesFloor(); }], ['🏠', 'Liveable area — what counts (%)', function () { more.classList.remove('show'); livPanel(); }], ['▥', 'Wall defaults — width · height', function () { selectNone(); setTool('select'); toggleDrawer(true); refreshAll(); var wdb = root.querySelector('.pfp-wd'); if (wdb) { wdb.scrollIntoView({ block: 'center' }); var wi = wdb.querySelector('input'); if (wi) wi.focus(); } }], ['🧲', 'Smart snap — corners for rooms (on / off)', function () { mpToggleSmart(); }],
       ['🛠', 'Advanced tools', function () { setLayout(isMP() ? 'advanced' : 'mp'); }]].forEach(function (m) {
       var r = document.createElement('button'); r.type = 'button'; r.className = 'pfp-mpmore-i'; r.innerHTML = '<span>' + m[0] + '</span>' + m[1];
+      r.dataset.mi = m[1].split(/[ —\/]/)[0].toLowerCase();   // §GUIDE target
       r.onclick = function (e) { e.stopPropagation(); more.classList.remove('show'); m[2](); }; more.appendChild(r);
     });
     B('⚙', 'Settings', function () { more.classList.toggle('show'); if (more.classList.contains('show')) { var wr = wrap.getBoundingClientRect(), mr = more.getBoundingClientRect(), vb = Math.min(wr.bottom, window.innerHeight); more.style.maxHeight = Math.max(160, Math.round(vb - mr.top - 12)) + 'px'; } }, null, 'more');
@@ -108377,7 +108565,8 @@ window.SigmaProFloorplanUI = (function () {
       '.pfp-mp .pfp-canvas-wrap{background:#fbfaf7;}',
       '.pfp-mp .pfp-status{left:96px;top:54px;bottom:auto;max-width:min(560px,70%);white-space:normal;font:500 12px Inter,-apple-system,sans-serif;border-radius:10px;padding:7px 11px;background:rgba(22,19,15,.78);}',
       '.pfp-mp .pfp-status:empty{display:none;}',
-      '.pfp-mpb[data-role="guide"]{background:#4b5320!important;color:#e4e8dc!important;border:1px solid #5c6633!important;border-radius:10px;}.pfp-mpb[data-role="guide"] .t{font-size:8.5px!important;letter-spacing:.02em;font-weight:800;}.pfp-mpb[data-role="guide"].pfp-guide-on{background:#ff00ff!important;color:#1a001a!important;border-color:#ff8cff!important;box-shadow:0 0 0 2px rgba(255,0,255,.35),0 0 18px 2px rgba(255,0,255,.75);}.pfp-gd{position:fixed;inset:0;z-index:2400;pointer-events:none;--gd:#ec4899;font-family:Inter,-apple-system,sans-serif;}.pfp-gd-ring{position:absolute;left:0;top:0;width:0;height:0;border-radius:10px;border:2px solid var(--gd);opacity:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--gd) 40%,transparent),0 0 26px 6px color-mix(in srgb,var(--gd) 75%,transparent),inset 0 0 18px 0 color-mix(in srgb,var(--gd) 30%,transparent),0 0 0 200vmax rgba(2,6,23,.38);}.pfp-gd-card{position:absolute;left:0;top:0;width:min(340px,calc(100vw - 24px));pointer-events:auto;opacity:0;border-radius:22px;border:2px solid var(--gd);background:color-mix(in srgb,var(--gd) 13%,#fff);color:#0f172a;padding:12px 14px;box-shadow:0 18px 44px -10px rgba(2,6,23,.55),0 0 0 4px color-mix(in srgb,var(--gd) 22%,transparent),0 0 28px 2px color-mix(in srgb,var(--gd) 45%,transparent);font-size:13px;line-height:1.42;}.pfp-gd[data-ready="1"] .pfp-gd-ring,.pfp-gd[data-ready="1"] .pfp-gd-card{opacity:1;transition:opacity 180ms ease-out;}.pfp-gd[data-fly="1"] .pfp-gd-ring{transition:left 500ms cubic-bezier(.22,1,.36,1),top 500ms cubic-bezier(.22,1,.36,1),width 500ms cubic-bezier(.22,1,.36,1),height 500ms cubic-bezier(.22,1,.36,1),border-color 300ms,box-shadow 300ms;}.pfp-gd[data-fly="1"] .pfp-gd-card{transition:transform 500ms cubic-bezier(.22,1,.36,1),border-color 300ms,background-color 300ms,box-shadow 300ms;}.pfp-gd-tail{position:absolute;width:14px;height:14px;background:inherit;border:2px solid var(--gd);transform:rotate(45deg);display:none;}.pfp-gd-card[data-side="bottom"] .pfp-gd-tail{display:block;top:-9px;border-right-color:transparent;border-bottom-color:transparent;}.pfp-gd-card[data-side="top"] .pfp-gd-tail{display:block;bottom:-9px;border-left-color:transparent;border-top-color:transparent;}.pfp-gd-card[data-side="right"] .pfp-gd-tail{display:block;left:-9px;border-right-color:transparent;border-top-color:transparent;}.pfp-gd-card[data-side="left"] .pfp-gd-tail{display:block;right:-9px;border-left-color:transparent;border-bottom-color:transparent;}.pfp-gd-badge{display:inline-flex;height:26px;min-width:26px;padding:0 6px;align-items:center;justify-content:center;border-radius:9999px;background:var(--gd);color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 1px rgba(0,0,0,.35);}.pfp-gd-title{font-size:15px;font-weight:800;color:color-mix(in srgb,var(--gd) 62%,#0f172a);}.pfp-gd-of{margin-left:auto;font-size:11px;font-weight:700;opacity:.55;}.pfp-gd-body{margin:7px 0 9px;}.pfp-gd-track{height:3px;border-radius:9999px;background:color-mix(in srgb,var(--gd) 22%,transparent);overflow:hidden;}.pfp-gd-fill{height:100%;width:100%;background:var(--gd);transform-origin:left center;transform:scaleX(0);}.pfp-gd-btn{display:inline-flex;height:28px;align-items:center;padding:0 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--gd) 45%,#cbd5e1);background:rgba(255,255,255,.75);color:#0f172a;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;}.pfp-gd-btn:hover{background:#fff;}.pfp-gd-btn:disabled{opacity:.4;cursor:default;}@media (prefers-reduced-motion: reduce){.pfp-gd .pfp-gd-ring,.pfp-gd .pfp-gd-card{transition:none!important;}}@media print{.pfp-gd{display:none!important;}}',
+      '.pfp-mpb[data-role="guide"]{background:#4b5320!important;color:#e4e8dc!important;border:1px solid #5c6633!important;border-radius:10px;}.pfp-mpb[data-role="guide"] .t{font-size:8.5px!important;letter-spacing:.02em;font-weight:800;}.pfp-mpb[data-role="guide"].pfp-guide-on{background:#ff00ff!important;color:#1a001a!important;border-color:#ff8cff!important;box-shadow:0 0 0 2px rgba(255,0,255,.35),0 0 18px 2px rgba(255,0,255,.75);}.pfp-gd{position:fixed;inset:0;z-index:2400;pointer-events:none;--gd:#ec4899;font-family:Inter,-apple-system,sans-serif;}.pfp-gd-ring{position:absolute;left:0;top:0;width:0;height:0;border-radius:10px;border:2px solid var(--gd);opacity:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--gd) 40%,transparent),0 0 26px 6px color-mix(in srgb,var(--gd) 75%,transparent),inset 0 0 18px 0 color-mix(in srgb,var(--gd) 30%,transparent),0 0 0 200vmax rgba(2,6,23,.38);}.pfp-gd-card{position:absolute;left:0;top:0;width:min(356px,calc(100vw - 24px));box-sizing:border-box;pointer-events:auto;opacity:0;border-radius:22px;border:2px solid var(--gd);background:color-mix(in srgb,var(--gd) 13%,#fff);color:#0f172a;padding:12px 14px;box-shadow:0 18px 44px -10px rgba(2,6,23,.55),0 0 0 4px color-mix(in srgb,var(--gd) 22%,transparent),0 0 28px 2px color-mix(in srgb,var(--gd) 45%,transparent);font-size:13px;line-height:1.42;}.pfp-gd[data-ready="1"] .pfp-gd-ring,.pfp-gd[data-ready="1"] .pfp-gd-card{opacity:1;transition:opacity 180ms ease-out;}.pfp-gd[data-fly="1"] .pfp-gd-ring{transition:left 500ms cubic-bezier(.22,1,.36,1),top 500ms cubic-bezier(.22,1,.36,1),width 500ms cubic-bezier(.22,1,.36,1),height 500ms cubic-bezier(.22,1,.36,1),border-color 300ms,box-shadow 300ms;}.pfp-gd[data-fly="1"] .pfp-gd-card{transition:transform 500ms cubic-bezier(.22,1,.36,1),border-color 300ms,background-color 300ms,box-shadow 300ms;}.pfp-gd-tail{position:absolute;width:14px;height:14px;background:inherit;border:2px solid var(--gd);transform:rotate(45deg);display:none;}.pfp-gd-card[data-side="bottom"] .pfp-gd-tail{display:block;top:-9px;border-right-color:transparent;border-bottom-color:transparent;}.pfp-gd-card[data-side="top"] .pfp-gd-tail{display:block;bottom:-9px;border-left-color:transparent;border-top-color:transparent;}.pfp-gd-card[data-side="right"] .pfp-gd-tail{display:block;left:-9px;border-right-color:transparent;border-top-color:transparent;}.pfp-gd-card[data-side="left"] .pfp-gd-tail{display:block;right:-9px;border-left-color:transparent;border-bottom-color:transparent;}.pfp-gd-badge{display:inline-flex;height:26px;min-width:26px;padding:0 6px;align-items:center;justify-content:center;border-radius:9999px;background:var(--gd);color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 1px rgba(0,0,0,.35);}.pfp-gd-title{font-size:15px;font-weight:800;color:color-mix(in srgb,var(--gd) 62%,#0f172a);}.pfp-gd-of{margin-left:auto;font-size:11px;font-weight:700;opacity:.55;}.pfp-gd-body{margin:7px 0 9px;}.pfp-gd-track{height:3px;border-radius:9999px;background:color-mix(in srgb,var(--gd) 22%,transparent);overflow:hidden;}.pfp-gd-fill{height:100%;width:100%;background:var(--gd);transform-origin:left center;transform:scaleX(0);}.pfp-gd-btn{display:inline-flex;height:28px;align-items:center;padding:0 7px;white-space:nowrap;flex-shrink:0;border-radius:8px;border:1px solid color-mix(in srgb,var(--gd) 45%,#cbd5e1);background:rgba(255,255,255,.75);color:#0f172a;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;}.pfp-gd-btn:hover{background:#fff;}.pfp-gd-btn:disabled{opacity:.4;cursor:default;}@media (prefers-reduced-motion: reduce){.pfp-gd .pfp-gd-ring,.pfp-gd .pfp-gd-card{transition:none!important;}}@media print{.pfp-gd{display:none!important;}}',
+      '.pfp-gd[data-mode="menu"]{background:rgba(2,6,23,.42);}.pfp-gd[data-mode="menu"] .pfp-gd-ring,.pfp-gd[data-mode="menu"] .pfp-gd-card{display:none;}.pfp-gd-menu{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;pointer-events:auto;border-radius:22px;border:2px solid #ff00ff;background:#fff5ff;color:#0f172a;padding:14px 16px;box-shadow:0 18px 44px -10px rgba(2,6,23,.55),0 0 0 4px rgba(255,0,255,.18),0 0 28px 2px rgba(255,0,255,.4);font-size:13px;line-height:1.42;--gd:#d100d1;}.pfp-gd[data-mode="menu"] .pfp-gd-menu{display:block;}.pfp-gd-ch{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;width:100%;margin:5px 0 0;padding:8px 10px;border-radius:12px;border:1px solid #f0c8f0;background:#fff;color:#0f172a;cursor:pointer;text-align:left;font:600 13px Inter,-apple-system,sans-serif;}.pfp-gd-ch:hover{background:#ffe9ff;border-color:#ff8cff;}.pfp-gd-ch span{font-size:17px;text-align:center;}.pfp-gd-ch small{opacity:.6;font-size:11px;}.pfp-gd-all{background:#ff00ff;color:#1a001a;border-color:#ff8cff;}.pfp-gd-all:hover{background:#ff3dff;}.pfp-gd-chap{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:color-mix(in srgb,var(--gd) 70%,#0f172a);margin:-2px 0 6px;}.pfp-gd-card[data-side="none"] .pfp-gd-tail{display:none;}.pfp-gd-cmd .pfp-mpcmd{visibility:hidden!important;}.pfp-gd-cmd .pfp-cmdbar{z-index:60!important;}',
       '.pfp-mpb.pfp-tut-on{background:#1aa64b!important;color:#fff!important;border-radius:10px;animation:pfpTutPulse 1.1s ease-in-out infinite;}@keyframes pfpTutPulse{0%,100%{box-shadow:0 0 0 0 rgba(26,166,75,.6);transform:scale(1);}50%{box-shadow:0 0 0 11px rgba(26,166,75,0);transform:scale(1.08);}}',
       '.pfp-mpbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:2px;padding:6px;width:max-content;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center;background:rgba(255,255,255,.97);border:1px solid #e4ddd0;border-radius:18px;box-shadow:0 10px 30px rgba(20,16,10,.16);}',
       '.pfp-mpb{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:6px 7px;border:0;border-radius:12px;background:transparent;cursor:pointer;color:#1a1714;font:600 11px Inter,-apple-system,sans-serif;}',
@@ -108594,7 +108783,7 @@ window.SigmaProFloorplanUI = (function () {
     timeSummary: function () { return S && S.model ? mpTimeSummary() : null; },   // §TIME-DAYS
     timeXlsx: function () { var x = mpTimeXlsx(); return { filename: x.filename, b64: btoa(Array.prototype.map.call(x.bytes, function (c) { return String.fromCharCode(c); }).join('')) }; },
     flipWall: function (id) { return mpWallFlip(id); },   // §WALL-FLIP
-    guide: function () { guide(); return !!S.guide; }, guideState: function () { var g = S.guide; return g ? { i: g.i, id: GUIDE_STEPS[g.i] && GUIDE_STEPS[g.i][0], paused: g.paused, voice: g.voice || null } : null; }, guideSteps: function () { return GUIDE_STEPS.map(function (x) { return x[0]; }); },   // §GUIDE
+    guide: function (which) { guide(which); return !!S.guide; }, guideState: function () { var g = S.guide, st = g && g.steps[g.i]; return g ? { mode: g.mode, i: g.i, id: st ? st.id : null, chapter: st ? st.ch.key : null, step: st ? st.si + 1 : 0, of: st ? st.ch.steps.length : 0, total: g.steps.length, paused: g.paused, voice: g.voice || null, tool: S.tool } : null; }, guideChapters: function () { return GUIDE_CHAPTERS.map(function (c) { return { key: c.key, title: c.title, steps: c.steps.map(function (x) { return x[0]; }) }; }); }, stopGuide: function () { guideStop(); },   // §GUIDE
     tutorial: function (n) { tutorial(n); return !!S.tut; }, tutorialState: function () { return S.tut ? { key: S.tut.key, step: S.tut.i, finished: !!S.tut.finished, spoke: !!S.tut.spoke, voice: S.tut.voice || null } : null; }, stopTutorial: function () { tutStop(); },   // §TUTORIAL
     timeTick: function (n) { for (var k = 0; k < (n || 1); k++) mpTimeTick(); },
     getState: function () { return S; },
