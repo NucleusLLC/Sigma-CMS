@@ -104171,7 +104171,7 @@ window.SigmaProFloorplanUI = (function () {
     draw: 'W / PL Free Wall  ·  P Polyline  ·  RO Room  ·  DO Door  ·  WI Window  ·  CI Circle  ·  A Arc  ·  ME Measure  ·  DI Dimension',
     modify: 'M Move  ·  CO Copy  ·  MI Mirror  ·  O Offset  ·  TR Trim  ·  EX Extend  ·  F Fillet  ·  CH Chamfer  ·  BR Break  ·  AL Align  ·  SP Split  ·  G Group  ·  UG Ungroup  ·  D Delete  ·  U Undo',
     view: 'Z Zoom (Enter = realtime, E = extents)  ·  ZE Zoom extents  ·  DT Dimensions on / off  ·  FS Full screen  ·  SE Select',
-    file: 'S Save  ·  T Time worked  ·  TE Time sheet → Excel  ·  PR Print / Preview  ·  PDF Convert PDF → plan'
+    file: 'S Save  ·  T Time worked  ·  TE Time sheet → Excel  ·  TT → Text  ·  PR Print / Preview  ·  PDF Convert PDF → plan'
   };
   /* step: [id, tone, targets, title, words, state]; a target is a selector, a list of selectors (one box round all), or a function → rect */
   var GUIDE_CHAPTERS = [
@@ -104274,7 +104274,7 @@ window.SigmaProFloorplanUI = (function () {
       ['cmd-draw', 'green', ['.pfp-cmdbar [data-cmd="hint"]'], 'Drawing commands', 'W or P L for Free Wall, P for a polyline, R O for a room, D O door, W I window, C I circle, A arc, M E measure, and D I dimension.', 'cmd:draw'],
       ['cmd-modify', 'orange', ['.pfp-cmdbar [data-cmd="hint"]'], 'Modify commands', 'M move, C O copy, M I mirror, O offset, T R trim, E X extend, F fillet, C H chamfer, B R break, A L align, S P split, G group, U G ungroup, D delete, and U undo.', 'cmd:modify'],
       ['cmd-view', 'blue', ['.pfp-cmdbar [data-cmd="hint"]'], 'View commands', 'Z for zoom: then Enter zooms with the wheel or by dragging, and E fits the whole plan. D T turns dimensions on and off, F S is full screen, S E is Select.', 'cmd:view'],
-      ['cmd-file', 'pink', ['.pfp-cmdbar [data-cmd="hint"]'], 'Save, time and print', 'S saves. T shows the time worked on this drawing, day by day, and T E exports that time sheet to Excel. P R prints, and P D F converts a PDF into a plan.', 'cmd:file']
+      ['cmd-file', 'pink', ['.pfp-cmdbar [data-cmd="hint"]'], 'Save, time and print', 'S saves. T shows the time worked on this drawing, day by day and person by person. T E exports that time sheet to Excel, T T to a text file. P R prints, and P D F converts a PDF into a plan.', 'cmd:file']
     ] },
     { key: 'output', title: 'Levels, print and 3D', icon: '🖨', steps: [
       ['lv-tab', 'blue', ['.pfp-lvl-tab.active', '.pfp-lvl-tab'], 'Artboards', 'Each floor of the building is an artboard. Tap one to draw on it; double-tap to rename it. The cross deletes it.'],
@@ -105555,7 +105555,7 @@ window.SigmaProFloorplanUI = (function () {
     ['CI', 'circle', 'Circle'], ['CIRCLE', 'circle', 'Circle'], ['A', 'arc', 'Arc'], ['ARC', 'arc', 'Arc'],   // §CIRCLE-ARC
     ['G', '#group', 'Group'], ['GROUP', '#group', 'Group'], ['UG', '#ungroup', 'Ungroup'], ['UNGROUP', '#ungroup', 'Ungroup'],   // §GROUP
     ['O', 'offset', 'Offset'], ['AL', 'align', 'Align'], ['MI', 'mirror', 'Mirror'], ['SP', 'split', 'Split'], ['RO', 'room-rect', 'Room'],
-    ['DO', 'door', 'Door'], ['WI', 'window', 'Window'], ['ME', 'area-measure', 'Measure'], ['Z', '#zoom', 'Zoom'], ['ZE', '#fit', 'Zoom extents'], ['D', '#delete', 'Delete'], ['DEL', '#delete', 'Delete'], ['S', '#save', 'Save'], ['T', '#time', 'Time worked'], ['TIME', '#time', 'Time worked'], ['TE', '#timexl', 'Time export (Excel)'],
+    ['DO', 'door', 'Door'], ['WI', 'window', 'Window'], ['ME', 'area-measure', 'Measure'], ['Z', '#zoom', 'Zoom'], ['ZE', '#fit', 'Zoom extents'], ['D', '#delete', 'Delete'], ['DEL', '#delete', 'Delete'], ['S', '#save', 'Save'], ['T', '#time', 'Time worked'], ['TIME', '#time', 'Time worked'], ['TE', '#timexl', 'Time export (Excel)'], ['TT', '#timetxt', 'Time export (Text)'],
     ['PR', '#print', 'Print / Preview'], ['PDF', '#pdfconv', 'Convert PDF → plan'], ['DI', 'smart-dim', 'Dimension'], ['DIM', 'smart-dim', 'Dimension'], ['DT', '#dims', 'Dimensions on / off'], ['FS', '#full', 'Full screen'], ['SE', 'select', 'Select'], ['U', '#undo', 'Undo']];
   function mpCmdFind(v) { v = String(v || '').trim().toUpperCase(); if (!v) return null; return MP_CMDS.filter(function (c) { return c[0] === v || c[2].toUpperCase() === v; })[0] || null; }
   function mpCmdHint(v) {
@@ -105576,6 +105576,7 @@ window.SigmaProFloorplanUI = (function () {
     else if (k === '#save') mpSaveCmd();
     else if (k === '#time') mpTimeCmd();
     else if (k === '#timexl') mpTimeExport();   // §TIME-XLSX
+    else if (k === '#timetxt') mpTimeExportTxt();   // §TIME-USERS
     else if (k === '#print') openPrintPreview();
     else if (k === '#pdfconv') pdfConvertPick();   // §PDF-CONVERT (v1.27.0)
     else if (k === '#dims') mpDimsToggle();
@@ -105665,6 +105666,21 @@ window.SigmaProFloorplanUI = (function () {
     if (d.est) delete d.est;
     var active = !document.hidden && Date.now() - (S.lastAct || 0) <= TIME_IDLE;
     if (active) { d.w = (d.w || 0) + TIME_TICK; p.edit_secs = (p.edit_secs || 0) + TIME_TICK; } else d.i = (d.i || 0) + TIME_TICK;
+    var who = mpWho();                                   // §TIME-USERS: the same tick lands on the signed-in person
+    if (who) { d.u = d.u || {}; var uu = d.u[who.id] = d.u[who.id] || { n: who.name, w: 0, i: 0 }; uu.n = who.name; if (active) uu.w = (uu.w || 0) + TIME_TICK; else uu.i = (uu.i || 0) + TIME_TICK; }
+  }
+  /* §TIME-USERS (v1.27.6) — ASKED FOR: "when typing TIME, the time summary shows up, show also which user has worked
+   * on the Floorplan, if multiple people, show the users and is time. Also Add on the top right, the Export option to
+   * Export to either Text File or Excel file." Each 15 s tick is also credited to the signed-in person
+   * (edit_days[day].u[email] = { n: name, w, i }); the person comes from HOST.user() (Sigma's _authUser). Time counted
+   * before names were recorded shows as "Not recorded". */
+  function mpWho() {
+    var u = null;
+    try { u = HOST && typeof HOST.user === 'function' ? HOST.user() : (HOST && HOST.user) || null; } catch (e) {}
+    if (!u && typeof window !== 'undefined') u = window._authUser || null;
+    if (!u || typeof u !== 'object') return null;
+    var id = String(u.email || u.id || u.name || '').toLowerCase().trim();
+    return id ? { id: id, name: String(u.name || u.email || id).trim() } : null;
   }
   function mpTimeWire() {
     if (typeof window === 'undefined' || window.__pfpTimeWired) return; window.__pfpTimeWired = 1;
@@ -105674,8 +105690,21 @@ window.SigmaProFloorplanUI = (function () {
   }
   /** the summary: { days: [{ day, w, i, est }], w, i } — newest day first */
   function mpTimeSummary() {
-    var p = mpTimeProj(), D = p.edit_days || {}, days = Object.keys(D).sort().reverse().map(function (k) { return { day: k, w: D[k].w || 0, i: D[k].i || 0, est: !!D[k].est }; });
-    return { days: days, w: days.reduce(function (a, d) { return a + d.w; }, 0), i: days.reduce(function (a, d) { return a + d.i; }, 0) };
+    var p = mpTimeProj(), D = p.edit_days || {}, named = false;
+    var days = Object.keys(D).sort().reverse().map(function (k) {
+      var x = D[k], U = x.u || {}, users = Object.keys(U).map(function (id) { named = true; return { id: id, name: U[id].n || id, w: U[id].w || 0, i: U[id].i || 0 }; });
+      users.sort(function (a, b) { return b.w - a.w || a.name.localeCompare(b.name); });
+      var rw = (x.w || 0) - users.reduce(function (a, u) { return a + u.w; }, 0), ri = (x.i || 0) - users.reduce(function (a, u) { return a + u.i; }, 0);
+      if (users.length && (rw > 0 || ri > 0)) users.push({ id: '', name: 'Not recorded', w: Math.max(0, rw), i: Math.max(0, ri) });
+      return { day: k, w: x.w || 0, i: x.i || 0, est: !!x.est, users: users };
+    });
+    var P = {}, order = [];
+    days.forEach(function (d) {
+      var list = d.users.length ? d.users : [{ id: '', name: 'Not recorded', w: d.w, i: d.i }];
+      list.forEach(function (u) { var k = u.id || '~'; if (!P[k]) { P[k] = { id: u.id, name: u.name, w: 0, i: 0, days: 0 }; order.push(k); } P[k].w += u.w; P[k].i += u.i; P[k].days++; if (u.id) P[k].name = P[k].name || u.name; });
+    });
+    var people = named ? order.map(function (k) { return P[k]; }).sort(function (a, b) { return (!a.id) - (!b.id) || b.w - a.w; }) : [];
+    return { days: days, people: people, w: days.reduce(function (a, d) { return a + d.w; }, 0), i: days.reduce(function (a, d) { return a + d.i; }, 0) };
   }
   function mpTimeCmd() {
     var sm = mpTimeSummary();
@@ -105685,17 +105714,44 @@ window.SigmaProFloorplanUI = (function () {
     pop.style.cssText = 'position:fixed;z-index:2600;left:50%;top:50%;transform:translate(-50%,-50%);min-width:340px;max-width:92vw;max-height:80vh;overflow:auto;background:#16130f;color:#f3ede2;border:1px solid #4a4237;border-radius:14px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.4);font:600 13px Inter,-apple-system,sans-serif;';
     var dayName = function (k) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
     var td = 'padding:6px 10px;border-top:1px solid #3a332a;', num = td + 'text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;';
-    var rows = sm.days.map(function (d) { return '<tr data-day="' + d.day + '"><td style="' + td + '">' + dayName(d.day) + (d.est ? ' <small style="opacity:.6;">(from the edit log)</small>' : '') + '</td><td style="' + num + 'color:#e2b04f;">' + mpTimeFmt(d.w) + '</td><td style="' + num + 'opacity:.8;">' + (d.est ? '—' : mpTimeFmt(d.i)) + '</td></tr>'; }).join('');
-    pop.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><b style="font-size:15px;">⏱ Time on this drawing</b><span style="flex:1"></span><button type="button" id="pfp-timex" style="border:0;background:#2a241d;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font:700 12px Inter,sans-serif;">✕</button></div>' +
+    var hx = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var sub = 'padding:2px 10px 4px 26px;font:500 12px Inter,sans-serif;opacity:.85;', subn = 'padding:2px 10px 4px;text-align:right;font:500 12px Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.85;';
+    var rows = sm.days.map(function (d) {
+      var r = '<tr data-day="' + d.day + '"><td style="' + td + '">' + dayName(d.day) + (d.est ? ' <small style="opacity:.6;">(from the edit log)</small>' : '') + (d.users.length === 1 ? ' <small style="opacity:.7;">· ' + hx(d.users[0].name) + '</small>' : '') + '</td><td style="' + num + 'color:#e2b04f;">' + mpTimeFmt(d.w) + '</td><td style="' + num + 'opacity:.8;">' + (d.est ? '—' : mpTimeFmt(d.i)) + '</td></tr>';
+      if (d.users.length > 1) r += d.users.map(function (u) { return '<tr data-user-day="' + d.day + '"><td style="' + sub + '">↳ ' + hx(u.name) + '</td><td style="' + subn + 'color:#e2b04f;">' + mpTimeFmt(u.w) + '</td><td style="' + subn + '">' + mpTimeFmt(u.i) + '</td></tr>'; }).join('');
+      return r;
+    }).join('');
+    var ppl = sm.people.length ? '<div style="font-size:11.5px;letter-spacing:.04em;opacity:.7;margin:2px 0 4px 10px;">' + (sm.people.length > 1 ? 'WORKED ON BY ' + sm.people.filter(function (u) { return u.id; }).length + ' PEOPLE' : 'WORKED ON BY') + '</div>' +
+      '<table data-role="people" style="border-collapse:collapse;width:100%;margin-bottom:12px;"><thead><tr style="text-align:left;font-size:11.5px;letter-spacing:.04em;opacity:.7;"><th style="padding:4px 10px;">PERSON</th><th style="padding:4px 10px;text-align:right;">WORKED</th><th style="padding:4px 10px;text-align:right;">IDLE</th><th style="padding:4px 10px;text-align:right;">DAYS</th></tr></thead><tbody>' +
+      sm.people.map(function (u) { return '<tr data-user="' + hx(u.id || 'none') + '"><td style="' + td + (u.id ? '' : 'opacity:.65;') + '">👤 ' + hx(u.name) + '</td><td style="' + num + 'color:#e2b04f;">' + mpTimeFmt(u.w) + '</td><td style="' + num + 'opacity:.8;">' + mpTimeFmt(u.i) + '</td><td style="' + num + 'opacity:.8;">' + u.days + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+    var btn = 'border:0;background:#2a241d;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font:700 12px Inter,sans-serif;';
+    var mi = 'display:block;width:100%;text-align:left;border:0;background:none;color:#f3ede2;padding:7px 12px;cursor:pointer;font:600 12.5px Inter,sans-serif;white-space:nowrap;border-radius:7px;';
+    pop.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;position:relative;"><b style="font-size:15px;">⏱ Time on this drawing</b><span style="flex:1"></span>' +
+      '<button type="button" id="pfp-timeexp" title="Export the time summary" style="' + btn + 'background:#c8922a;color:#16130f;">⤓ Export ▾</button>' +
+      '<div id="pfp-timeexpm" style="display:none;position:absolute;right:38px;top:30px;z-index:2;background:#221d17;border:1px solid #4a4237;border-radius:10px;padding:4px;box-shadow:0 10px 24px rgba(0,0,0,.45);">' +
+      '<button type="button" data-exp="txt" style="' + mi + '">📄 Text file (.txt)</button><button type="button" data-exp="xlsx" style="' + mi + '">📊 Excel file (.xlsx)</button></div>' +
+      '<button type="button" id="pfp-timex" style="' + btn + '">✕</button></div>' + ppl +
       '<table style="border-collapse:collapse;width:100%;"><thead><tr style="text-align:left;font-size:11.5px;letter-spacing:.04em;opacity:.7;"><th style="padding:4px 10px;">DAY</th><th style="padding:4px 10px;text-align:right;">WORKED</th><th style="padding:4px 10px;text-align:right;">IDLE</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="3" style="' + td + 'opacity:.7;">Nothing counted yet — time is counted while the drawing is open.</td></tr>') + '</tbody>' +
       '<tfoot><tr data-day="total" style="font-weight:800;"><td style="' + td + 'border-top:2px solid #e2b04f;">Total' + (sm.days.length > 1 ? ' (' + sm.days.length + ' days)' : '') + '</td><td style="' + num + 'border-top:2px solid #e2b04f;color:#e2b04f;">' + mpTimeFmt(sm.w) + '</td><td style="' + num + 'border-top:2px solid #e2b04f;">' + mpTimeFmt(sm.i) + '</td></tr></tfoot></table>' +
       '<div style="margin-top:8px;font:500 11.5px Inter,sans-serif;opacity:.65;max-width:420px;">Worked = using the drawing (a tap, key or scroll in the last 2 minutes). Idle = open but untouched for 2 minutes, or the tab hidden.</div>';
     document.body.appendChild(pop);
     var close = function () { pop.remove(); document.removeEventListener('keydown', esc, true); document.removeEventListener('pointerdown', out, true); };
-    var esc = function (e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); close(); } };
+    var esc = function (e) {
+      var m = pop.querySelector('#pfp-timeexpm'), onBtn = document.activeElement && pop.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON';
+      if (e.key === 'Escape' && m && m.style.display !== 'none') { e.preventDefault(); e.stopPropagation(); m.style.display = 'none'; return; }
+      if ((e.key === 'Enter' || e.key === ' ') && onBtn) return;
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); close(); }
+    };
     var out = function (e) { if (!pop.contains(e.target)) close(); };
     pop.querySelector('#pfp-timex').onclick = close;
+    var menu = pop.querySelector('#pfp-timeexpm');
+    pop.querySelector('#pfp-timeexp').onclick = function (e) { e.stopPropagation(); menu.style.display = menu.style.display === 'none' ? 'block' : 'none'; };
+    Array.prototype.forEach.call(menu.querySelectorAll('[data-exp]'), function (b) {
+      b.onmouseenter = function () { b.style.background = '#3a332a'; }; b.onmouseleave = function () { b.style.background = 'none'; };
+      b.onclick = function (e) { e.stopPropagation(); menu.style.display = 'none'; if (b.getAttribute('data-exp') === 'txt') mpTimeExportTxt(); else mpTimeExport(); };
+    });
+    pop.addEventListener('pointerdown', function (e) { if (menu.style.display !== 'none' && !menu.contains(e.target) && e.target.id !== 'pfp-timeexp') menu.style.display = 'none'; });
     setTimeout(function () { document.addEventListener('keydown', esc, true); document.addEventListener('pointerdown', out, true); }, 0);
     return sm;
   }
@@ -105749,15 +105805,26 @@ window.SigmaProFloorplanUI = (function () {
     days.forEach(function (d, i) {
       var p = d.day.split('-'), z = i % 2 ? 1 : 0;
       row(r, [cell('A' + r, 5 + z * 10, serial(+p[0], +p[1], +p[2]), 'n'), cell('B' + r, 6 + z * 10, (d.w / 86400).toFixed(8), 'n'), d.est ? cell('C' + r, 7 + z * 10, '—') : cell('C' + r, 6 + z * 10, (d.i / 86400).toFixed(8), 'n'),
-        cell('D' + r, 6 + z * 10, 'B' + r + '+N(C' + r + ')', 'f'), cell('E' + r, 12 + z * 7, 'IF(D' + r + '>0,B' + r + '/D' + r + ',0)', 'f'), cell('F' + r, 7 + z * 10, d.est ? 'Worked time from the edit log (idle not recorded)' : '')]);
+        cell('D' + r, 6 + z * 10, 'B' + r + '+N(C' + r + ')', 'f'), cell('E' + r, 12 + z * 7, 'IF(D' + r + '>0,B' + r + '/D' + r + ',0)', 'f'), cell('F' + r, 7 + z * 10, d.est ? 'Worked time from the edit log (idle not recorded)' : d.users.map(function (u) { return u.name + ' ' + mpTimeHM(u.w); }).join(', '))]);
       r++;
     });
     if (!days.length) { row(r, [cell('A' + r, 7, 'No time counted yet'), cell('B' + r, 7, ''), cell('C' + r, 7, ''), cell('D' + r, 7, ''), cell('E' + r, 7, ''), cell('F' + r, 7, '')]); r++; }
     var a0 = H + 1, a1 = Math.max(a0, r - 1), T = r;
     row(T, [cell('A' + T, 8, 'Total (' + days.length + ' day' + (days.length === 1 ? '' : 's') + ')'), cell('B' + T, 9, 'SUM(B' + a0 + ':B' + a1 + ')', 'f'), cell('C' + T, 9, 'SUM(C' + a0 + ':C' + a1 + ')', 'f'), cell('D' + T, 9, 'SUM(D' + a0 + ':D' + a1 + ')', 'f'), cell('E' + T, 10, 'IF(D' + T + '>0,B' + T + '/D' + T + ',0)', 'f'), cell('F' + T, 8, '')], 22);
     row(T + 2, [cell('A' + (T + 2), 18, 'Worked = the drawing in use (a tap, key or scroll in the last 2 minutes).  Idle = open but untouched for 2 minutes, or the window hidden.  Times are hours:minutes.')]);
+    var last = T + 2;
+    if (sm.people.length) {                               // §TIME-USERS: who worked on it
+      var PH = T + 4;
+      row(PH, [cell('A' + PH, 4, 'Person'), cell('B' + PH, 4, 'Worked'), cell('C' + PH, 4, 'Idle'), cell('D' + PH, 4, 'Open (total)'), cell('E' + PH, 4, 'Worked %'), cell('F' + PH, 4, 'Days')], 22);
+      sm.people.forEach(function (u, i) {
+        var q = PH + 1 + i, z = i % 2 ? 1 : 0;
+        row(q, [cell('A' + q, 7 + z * 10, u.name), cell('B' + q, 6 + z * 10, (u.w / 86400).toFixed(8), 'n'), cell('C' + q, 6 + z * 10, (u.i / 86400).toFixed(8), 'n'),
+          cell('D' + q, 6 + z * 10, 'B' + q + '+C' + q, 'f'), cell('E' + q, 12 + z * 7, 'IF(D' + q + '>0,B' + q + '/D' + q + ',0)', 'f'), cell('F' + q, 7 + z * 10, String(u.days))]);
+      });
+      last = PH + sm.people.length;
+    }
     var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F' + (T + 2) + '"/>' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F' + last + '"/>' +
       '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="' + H + '" topLeftCell="A' + (H + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="4" width="15" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="44" customWidth="1"/></cols>' +
       '<sheetData>' + rows.join('') + '</sheetData>' +
@@ -105816,11 +105883,48 @@ window.SigmaProFloorplanUI = (function () {
     var d0 = mpDayKey(Date.now());
     return { bytes: xlZip(files), filename: 'TimeSheet_' + (safe(info.number) || 'plan') + '_' + d0 + '.xlsx', summary: sm, info: info };
   }
+  function mpTimeHM(sec) { var m = Math.round((sec || 0) / 60); return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
+  function mpDownload(data, type, filename) {
+    var blob = new Blob([data], { type: type }), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  /** §TIME-USERS: the time summary as a plain text file (fixed-width columns, CRLF so Notepad shows it right) */
+  function mpTimeText() {
+    var sm = mpTimeSummary(), info = mpTimeProjectInfo(), now = new Date(), L = [];
+    var pad = function (t, n) { t = String(t); return t.length >= n ? t + ' ' : t + new Array(n - t.length + 1).join(' '); };
+    var lpad = function (t, n) { t = String(t); return t.length >= n ? t : new Array(n - t.length + 1).join(' ') + t; };
+    var dayName = function (k) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
+    var line = new Array(61).join('-');
+    L.push('TIME SHEET - SIGMA Floorplan', '');
+    L.push(pad('Project Number:', 18) + (info.number || '-'), pad('Project Address:', 18) + (info.address || '-'));
+    L.push(pad('Exported:', 18) + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + now.toTimeString().slice(0, 5), '');
+    if (sm.people.length) {
+      L.push('WORKED ON BY', line, pad('Person', 30) + lpad('Worked', 10) + lpad('Idle', 10) + lpad('Days', 8), line);
+      sm.people.forEach(function (u) { L.push(pad(u.name, 30) + lpad(mpTimeHM(u.w), 10) + lpad(mpTimeHM(u.i), 10) + lpad(u.days, 8)); });
+      L.push('');
+    }
+    L.push('PER DAY', line, pad('Day', 30) + lpad('Worked', 10) + lpad('Idle', 10), line);
+    if (!sm.days.length) L.push('No time counted yet.');
+    sm.days.slice().reverse().forEach(function (d) {
+      L.push(pad(dayName(d.day) + (d.est ? ' (est.)' : ''), 30) + lpad(mpTimeHM(d.w), 10) + lpad(d.est ? '-' : mpTimeHM(d.i), 10));
+      if (d.users.length > 1) d.users.forEach(function (u) { L.push(pad('   ' + u.name, 30) + lpad(mpTimeHM(u.w), 10) + lpad(mpTimeHM(u.i), 10)); });
+      else if (d.users.length === 1) L.push('   by ' + d.users[0].name);
+    });
+    L.push(line, pad('Total (' + sm.days.length + ' day' + (sm.days.length === 1 ? '' : 's') + ')', 30) + lpad(mpTimeHM(sm.w), 10) + lpad(mpTimeHM(sm.i), 10), '');
+    L.push('Worked = the drawing in use (a tap, key or scroll in the last 2 minutes).', 'Idle = open but untouched for 2 minutes, or the window hidden. Times are hours:minutes.');
+    var safe = function (x) { return String(x || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, ''); };
+    return { text: L.join('\r\n') + '\r\n', filename: 'TimeSheet_' + (safe(info.number) || 'plan') + '_' + mpDayKey(Date.now()) + '.txt', summary: sm };
+  }
+  function mpTimeExportTxt() {
+    var x = mpTimeText();
+    try { mpDownload(x.text, 'text/plain;charset=utf-8', x.filename); setStatus('📄 Time summary exported: ' + x.filename + '.'); }
+    catch (e) { setStatus('⚠ Time export failed: ' + (e && e.message || e)); }
+    return x;
+  }
   function mpTimeExport() {
     var x = mpTimeXlsx();
     try {
-      var blob = new Blob([x.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = x.filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      mpDownload(x.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', x.filename);
       setStatus('📊 Time sheet exported: ' + x.filename + ' — worked ' + mpTimeFmt(x.summary.w) + ', idle ' + mpTimeFmt(x.summary.i) + ' over ' + x.summary.days.length + ' day' + (x.summary.days.length === 1 ? '' : 's') + '.');
     } catch (e) { setStatus('⚠ Time export failed: ' + (e && e.message || e)); }
     return x;
@@ -108781,6 +108885,7 @@ window.SigmaProFloorplanUI = (function () {
     setDimMode: function (m) { if (S) mpDimModeSet(m); },
     getModel: function () { return S && S.model; },
     timeSummary: function () { return S && S.model ? mpTimeSummary() : null; },   // §TIME-DAYS
+    timeText: function () { return S && S.model ? mpTimeText() : null; },   // §TIME-USERS
     timeXlsx: function () { var x = mpTimeXlsx(); return { filename: x.filename, b64: btoa(Array.prototype.map.call(x.bytes, function (c) { return String.fromCharCode(c); }).join('')) }; },
     flipWall: function (id) { return mpWallFlip(id); },   // §WALL-FLIP
     guide: function (which) { guide(which); return !!S.guide; }, guideState: function () { var g = S.guide, st = g && g.steps[g.i]; return g ? { mode: g.mode, i: g.i, id: st ? st.id : null, chapter: st ? st.ch.key : null, step: st ? st.si + 1 : 0, of: st ? st.ch.steps.length : 0, total: g.steps.length, paused: g.paused, voice: g.voice || null, tool: S.tool } : null; }, guideChapters: function () { return GUIDE_CHAPTERS.map(function (c) { return { key: c.key, title: c.title, steps: c.steps.map(function (x) { return x[0]; }) }; }); }, stopGuide: function () { guideStop(); },   // §GUIDE
@@ -109230,7 +109335,8 @@ function pfpInit(){
     st.order = order; st.oid = order.id; st.conflict = null; st.dirty = false; st.seq = 0; st.uploaded = {}; st.attempts = {}; st.rev = 0;
     document.getElementById('fpjTitle').textContent = '📐 SIGMA Floorplan — ' + order.id;
     document.getElementById('fpjAddr').textContent = [order.address, order.city].filter(Boolean).join(', ');
-    var host = { info: { job_order_id: order.id, number: order.id, address: [order.address, order.city].filter(Boolean).join(', ') }, onChange: onChange, saveNow: function () { return saveNow(); }, ttsUrl: (typeof SB_URL !== 'undefined' && SB_URL) ? SB_URL + '/functions/v1/eleven-tts' : '', keepKeys: keepKeys, pickPhoto: pickPhoto, showPhoto: showPhoto };
+    var host = { info: { job_order_id: order.id, number: order.id, address: [order.address, order.city].filter(Boolean).join(', ') }, onChange: onChange, saveNow: function () { return saveNow(); }, ttsUrl: (typeof SB_URL !== 'undefined' && SB_URL) ? SB_URL + '/functions/v1/eleven-tts' : '', keepKeys: keepKeys, pickPhoto: pickPhoto, showPhoto: showPhoto,
+      user: function () { return (typeof _authUser !== 'undefined' && _authUser) ? { email: _authUser.email, name: _authUser.name } : null; } };   // §TIME-USERS: who is drawing
     UIx.setHost(host);
     var mountEl = document.getElementById('fpjMount');
     if (!_mounted) {
@@ -109446,6 +109552,42 @@ function pfpInit(){
     toast(n ? '✓ Building Info filled from the floor plan — press Save to keep it' : '⚠ Nothing to fill', !n);
   }
 
+  /* ---------------------------------------------------------------- §FP-QV-THUMBS (Sigma v2.828)
+   * ASKED FOR: "When clicking on SIGMA FLOORPLAN on QV -> Show Thumbnail of the Ground Floorplan, and 2nd Level or
+   * 3rd Level of Floorplan, if any, if there is none, don't show any thumbnail. If the Floorplans are synced with the
+   * Report, add the Sync Icon in Green, if not Synced, show in Yellow, and if not linked at all, show in red."
+   * Thumbnails: one per level that has confirmed walls or rooms (the same sheets as Export ▸ PDF, drawn as SVG);
+   * no plan, or nothing drawn → no thumbnail strip at all.
+   * Sync: LINKED = the plan feeds the report (In the report: areas or drawing ticked) or the SIGMA PDF is attached to
+   * the report's floor plan card. GREEN = linked and the published report is newer than the last plan save;
+   * YELLOW = linked but the plan was saved after the last published report (or none published yet); RED = not linked. */
+  function fpSyncState(rec, o) {
+    var opt = (rec && rec.model && rec.model.sigma_report) || {}, att = null;
+    try { att = typeof _fpAttachMeta === 'function' ? _fpAttachMeta(o.id) : null; } catch (e) {}
+    if (!opt.areas && !opt.drawing && !(att && att.name)) return { state: 'none', color: '#d93025', label: 'Not linked to the report', tip: 'Not linked: tick "In the report" below (areas or drawing) to use this plan in the report.' };
+    var rp = o && o.reportPdf, rts = rp ? (+rp.ts || Date.parse(rp.savedAt) || 0) : 0, pts = Date.parse(rec.saved_at) || 0;
+    if (rts && rts >= pts) return { state: 'synced', color: '#1f9d55', label: 'Synced with the report', tip: 'Synced: the published report was made after the last change to this plan.' };
+    return { state: 'stale', color: '#e0a400', label: rts ? 'Changed since the last report' : 'Report not made yet', tip: 'Not synced: the plan changed after the report was published' + (rts ? '' : ' (no report published yet)') + '. Make the report again to sync it.' };
+  }
+  function fpSyncIcon(sy, px) {
+    px = px || 22;
+    return '<svg class="fp-sync-ico" data-sync="' + sy.state + '" width="' + px + '" height="' + px + '" viewBox="0 0 24 24" style="color:' + sy.color + ';flex:none;" aria-label="' + esc(sy.label) + '">' +
+      '<defs><marker id="fpSyncArr-' + sy.state + '" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0,0L10,5L0,10z" fill="' + sy.color + '"/></marker></defs>' +
+      '<path d="M5.24 13.81A7 7 0 0 1 15.5 5.94" fill="none" stroke="currentColor" stroke-width="2.9" marker-end="url(#fpSyncArr-' + sy.state + ')"/>' +
+      '<path d="M18.76 10.19A7 7 0 0 1 8.5 18.06" fill="none" stroke="currentColor" stroke-width="2.9" marker-end="url(#fpSyncArr-' + sy.state + ')"/></svg>';
+  }
+  function fpLevelThumbs(rec) {
+    var sheets = [];
+    try { var so = sheetOpts(rec); so.scale = 'fit'; sheets = E().exportLevelSVGs(rec.model, so) || []; } catch (e) { try { console.warn('[FP-QV-THUMBS]', e); } catch (_) {} }
+    if (!sheets.length) return '';
+    return '<div class="fp-thumbs" style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;">' + sheets.map(function (sh) {
+      return '<button type="button" class="fp-thumb" data-level="' + esc(sh.level_id) + '" title="Open ' + esc(sh.name) + ' in the editor" onclick="fpJobOpen()" style="all:unset;cursor:pointer;display:flex;flex-direction:column;width:210px;border:1px solid var(--border,#e2dccd);border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);">' +
+        '<img alt="' + esc(sh.name) + '" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sh.svg) + '" style="display:block;width:100%;height:148px;object-fit:contain;background:#fff;">' +
+        '<span style="padding:6px 10px;font:600 12px Inter,-apple-system,sans-serif;color:#16130f;border-top:1px solid var(--border,#e2dccd);background:#faf7f0;">' + esc(sh.name) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  window._fpSyncState = fpSyncState;
+
   /* ---------------------------------------------------------------- Project Data tab */
   async function fpPanelRender() {
     var box = document.getElementById('eFloorPlanBody'); if (!box) return;
@@ -109469,7 +109611,10 @@ function pfpInit(){
       var s = summarize(rec), m = rec.model, sch = E().areaSchedule(m), opt = m.sigma_report || {};
       var unconf = (m.walls || []).filter(function (w) { return !E().isExportable(w); }).length + (m.rooms || []).filter(function (r) { return !E().isExportable(r); }).length;
       var card = function (label, val) { return '<div style="border:1px solid var(--border,#e2dccd);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:19px;font-weight:700;">' + val + '</div><div style="font-size:11px;opacity:.7;">' + label + '</div></div>'; };
-      html = '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;"><div style="font-size:15px;font-weight:600;flex:1;">SIGMA Floorplan for ' + esc(o.id) + ' · Rev ' + s.drawing_rev + '</div>' + openBtn + '</div>' +
+      var sy = fpSyncState(rec, o);   // §FP-QV-THUMBS
+      html = '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;"><div style="font-size:15px;font-weight:600;flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">SIGMA Floorplan for ' + esc(o.id) + ' · Rev ' + s.drawing_rev +
+        '<span class="fp-sync" data-sync="' + sy.state + '" title="' + esc(sy.tip) + '" style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:3px 10px 3px 6px;border-radius:999px;border:1.5px solid ' + sy.color + ';font-size:12px;font-weight:700;color:' + sy.color + ';">' + fpSyncIcon(sy) + esc(sy.label) + '</span></div>' + openBtn + '</div>' +
+        fpLevelThumbs(rec) +
         '<div style="display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:8px;margin-bottom:8px;">' +
           card('Levels', s.levels) + card('Walls', s.walls) + card('Rooms', s.rooms) + card('Doors', s.doors) + card('Windows', s.windows) + '</div>' +
         '<div style="font-size:12px;opacity:.75;margin-bottom:14px;">Last saved ' + (s.saved_at ? esc(new Date(s.saved_at).toLocaleString()) : '—') + (s.saved_by ? ' by ' + esc(s.saved_by) : '') + ' · revision ' + s.rev + '</div>' +
@@ -109508,7 +109653,7 @@ function pfpInit(){
   }
   window.fpSetOption = async function (key, val) {
     var o = (typeof editingOrder !== 'undefined') ? editingOrder : null; if (!o) return;
-    try { await writeOption(o.id, key, !!val); toast('✓ Report will ' + (val ? 'use' : 'no longer use') + ' the drawn ' + (key === 'areas' ? 'room areas' : 'floor plan'), false); }
+    try { await writeOption(o.id, key, !!val); toast('✓ Report will ' + (val ? 'use' : 'no longer use') + ' the drawn ' + (key === 'areas' ? 'room areas' : 'floor plan'), false); fpPanelRender(); }   // §FP-QV-THUMBS: repaint the sync icon
     catch (e) { toast('⚠ Not saved — ' + e.message, true); fpPanelRender(); }
   };
   window.fpReportData = fpReportData;
