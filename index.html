@@ -107453,8 +107453,11 @@ window.SigmaProFloorplanUI = (function () {
       obs.push(r);
     });
     function clear(l, b) { var x0 = hr.left + l, y1 = hr.bottom - b, y0 = y1 - bh, x1 = x0 + bw; return !obs.some(function (r) { return r.left < x1 + 4 && r.right > x0 - 4 && r.top < y1 + 4 && r.bottom > y0 - 4; }); }
-    var xs = [12], ys = [10];
-    obs.forEach(function (r) { if (r.left - hr.left < 160) xs.push(Math.round(r.right - hr.left + 8)); if (r.bottom > hr.bottom - 120) ys.push(Math.round(hr.bottom - r.top + 8)); });
+    var xs = [12], ys = [10];                                    // only the corner: beside the left tool rail, above a bottom bar
+    obs.forEach(function (r) {
+      if (r.left - hr.left < 60 && r.height > 160 && r.right - hr.left < 200) xs.push(Math.round(r.right - hr.left + 8));   // the left tool rail
+      if (r.bottom > hr.bottom - 70 && r.left - hr.left < 260 && r.height < 140) ys.push(Math.round(hr.bottom - r.top + 8));   // a bar along the bottom edge
+    });
     var cands = []; ys.sort(function (a, b) { return a - b; }).forEach(function (y) { xs.forEach(function (x) { cands.push([x, y]); }); });
     var pick = cands.filter(function (c) { return c[0] + bw < hr.width * 0.6 && c[1] + bh < hr.height * 0.7 && clear(c[0], c[1]); })[0] || cands[0];
     box.style.left = pick[0] + 'px'; box.style.bottom = pick[1] + 'px';
