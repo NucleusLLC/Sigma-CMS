@@ -100325,7 +100325,7 @@ window.SigmaProFloorplanUI = (function () {
       e.preventDefault();
       if (S.tool === 'room' && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); return; }   // right-click closes the room
       if (S.pending.length && S.lengthBuf) { commitLength(parseFloat(S.lengthBuf)); return; }                            // right-click executes the typed length
-      if (isMP() && S.tool === 'select' && !S.pending.length) {                                                         // §RCLICK (v1.26.0): the right-click menu
+      if (S.tool === 'select' && !S.pending.length) {   // §RCLICK (v1.26.0) — v1.29.2: in EVERY layout (Advanced tools hid it: "the right-click menu is gone")
         var rc0 = canvas.getBoundingClientRect(), rx = e.clientX - rc0.left, ry = e.clientY - rc0.top;
         var hit = mpHitAny(rx, ry);
         if (hit) { if (!S.selection.some(function (q) { return q.type === hit.type && q.id === hit.id; })) { S.selection = [hit]; S.selectedId = hit.type === 'wall' ? hit.id : null; syncSingle(); refreshAll(); } }
@@ -101304,8 +101304,19 @@ window.SigmaProFloorplanUI = (function () {
   }
   function deleteSelection() {
     if (!S.selection.length) return;
+    /* §DEL-LOCKED (v1.29.2) — ASKED FOR: "when I select everything with click-hold select and press DEL, it doesn't delete".
+     * One locked item in the box used to block the whole delete. Now the unlocked items go, the locked ones stay (selected). */
     var lockedSel = selObjects().filter(function (it) { return it.obj.status === 'locked'; });
-    if (lockedSel.length) { setStatus('🔒 ' + (lockedSel.length === 1 ? 'It is' : lockedSel.length + ' items are') + ' locked — unlock before deleting.'); return; }
+    if (lockedSel.length) {
+      var keep = lockedSel.map(function (it) { return it.obj.id; });
+      if (lockedSel.length === S.selection.length) { setStatus('🔒 ' + (lockedSel.length === 1 ? 'It is' : 'All ' + lockedSel.length + ' items are') + ' locked — unlock before deleting.'); return; }
+      var lockedOnly = S.selection.filter(function (q) { return keep.indexOf(q.id) >= 0; });
+      S.selection = S.selection.filter(function (q) { return keep.indexOf(q.id) < 0; });
+      deleteSelection();
+      S.selection = lockedOnly; syncSingle(); refreshAll();
+      setStatus('Deleted the selection — ' + lockedOnly.length + ' locked item' + (lockedOnly.length === 1 ? '' : 's') + ' kept (🔒 unlock to delete).');
+      return;
+    }
     mutate('delete-selection', function () {
       var m = selModelMap();
       Object.keys(m).forEach(function (type) {
@@ -106286,7 +106297,8 @@ window.SigmaProFloorplanUI = (function () {
     /* §V-SELECT (v1.29.2) — ASKED FOR: "'V' invokes SELECT". V alone (no command typed yet) ends whatever is running and
      * picks the Select tool at once, as in most CAD / design apps. Also V + Enter in the command bar. */
     if ((e.key === 'v' || e.key === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { var cv = isMP() && mpCmdBar(); if (!cv || !cv.value) { e.preventDefault(); if (cv) cv.blur(); setTool('select'); setStatus('Select (V).'); refreshAll(); return; } }
-    if (isMP() && /^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { var ci = mpCmdBar(); if (ci) { e.preventDefault(); ci.focus(); ci.value += e.key.toUpperCase(); mpCmdHint(ci.value); return; } }   // §CMD: letters go to the command bar
+    /* v1.29.2: letters go to the COMMAND bar in every layout (GROUP typed in Advanced toggled Ortho) */
+    if (/^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { var ci = mpCmdBar(); if (ci) { e.preventDefault(); ci.focus(); ci.value += e.key.toUpperCase(); mpCmdHint(ci.value); return; } }   // §CMD: letters go to the command bar
     if (e.key === 'o' || e.key === 'O') { S.ortho = !S.ortho; updateOrthoBtn(); setStatus('Ortho ' + (S.ortho ? 'on' : 'off')); render(); }
   }
   /* §CMD (v1.26.0) — the command bar under the plan: type a command or its shortcut and press Enter (or Space).
