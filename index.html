@@ -15333,6 +15333,7 @@ function _lvReportBlock(order, accent){ try{
     </div>
   </div>
 </div><div class="epanel" id="eParcel">
+  <div id="fpsStripParcel" class="fps-strip" data-target="parcel"></div><!-- §FP-SYNC (v2.879) -->
   <div class="egrid eg2">
     <div class="efg" style="grid-column:1/-1"><label>Street Address <span style="color:var(--au)">*</span></label>
       <input type="text" id="eAddress" placeholder="e.g. Caya Betico Croes 1"></div>
@@ -15447,6 +15448,7 @@ function _lvReportBlock(order, accent){ try{
       <input type="number" id="eLoanAmt" placeholder="e.g. 250000" min="0"></div>
   </div>
 </div><div class="epanel e-building-tab" id="eBuilding">
+  <div id="fpsStripBuilding" class="fps-strip" data-target="building"></div><!-- §FP-SYNC (v2.879) -->
   <div class="egrid eg2">
     <div class="efg" style="grid-column:1/-1"><label>Building Type <span style="color:var(--au)">*</span></label>
       <select id="eBuildType" onchange="onSelEfg(this);_eBldgUnitToggle()"><option value="">— Select —</option><option>House</option><option>House &amp; Apartment</option><option>House &amp; Apartments</option><option>Apartment Complex</option><option>2 Story Building</option><option>Multi-Story Building</option><option>Condo</option><option>Condo Building</option><option>Townhouse</option><option>Warehouse</option><option>Commercial Building</option><option>Retail Building</option><option>Office Building</option><option>Motel</option><option>Hotel/Resort</option><option>Supermarket</option><option>Other</option></select></div>
@@ -59054,6 +59056,7 @@ function openEdit(order) {
     if(typeof dpInitAll==='function')if(typeof dpInitAll==='function')dpInitAll();
   },80);
   try{ if(!_pdFreshRefilling) _pdFreshen(order); }catch(e){}   // §PDATA-FRESH (v2.595)
+  try{ fpsPdRender(); }catch(e){}   // §FP-SYNC (v2.879) — SIGMA Floorplan strips on Parcel / Building Info
 }
 
 // ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -59402,6 +59405,7 @@ function _valCapture() {
     _rowsExplicit: true,
     link:     (_VL.cur === true),   // §VAL-LINK (v2.544) — true = rows linked to Project Data
     linkSkip: (_VL_SKIP.cur || []).slice(),   // §VAL-LINK-UNLOCK — rows unlocked by hand
+    fpSync:   (typeof _VFS !== 'undefined' && _VFS.cur) ? _VFS.cur : undefined,   // §FP-SYNC (v2.879) — last SYNC from Project Data
     parcel:   captureBody('vmParcelBody'),
     build:    captureBody('vmBuildBody'),
     custom:   captureBody('vmCustomBody'),
@@ -60180,6 +60184,7 @@ function _valCaptureP2(){
   var t=function(id){return (document.getElementById(id)||{}).textContent||'—';};
   // §VAL-ROW-DELETE (v2.300) — same explicit-rows marker for the Presumable tables.
   return { _rowsExplicit:true, link:(_VL.p2 === true), linkSkip:(_VL_SKIP.p2 || []).slice(),   // §VAL-LINK (v2.544) / §VAL-LINK-UNLOCK
+    fpSync:((typeof _VFS !== 'undefined' && _VFS.p2) ? _VFS.p2 : undefined),   // §FP-SYNC (v2.879)
     parcel:cap('vmP2ParcelBody'), build:cap('vmP2BuildBody'), custom:cap('vmP2CustomBody'),
     awgRate:g('vmP2AwgRate'), execRate:g('vmP2ExecRate'), devCost:g('vmP2DevCost'),
     projectSalePrice:g('vmP2SalePrice'),   // §NP-SALES-PRICE (v2.355) — same key BLU seeds; capturing it is what stops a save wiping BLU's figure
@@ -60213,6 +60218,7 @@ function _valRestoreP2(pd){
   _valLinkKeys('vmP2ParcelBody', pd.parcel); _valLinkKeys('vmP2BuildBody', pd.build); _valLinkKeys('vmP2CustomBody', pd.custom);   // §VAL-LINK (v2.544)
   if(typeof pd.link === 'boolean') _VL.p2 = pd.link;
   if(Array.isArray(pd.linkSkip)) _VL_SKIP.p2 = pd.linkSkip.slice();
+  _VFS.p2 = (pd.fpSync && typeof pd.fpSync === 'object') ? pd.fpSync : null;   // §FP-SYNC (v2.879)
   var ar=document.getElementById('vmP2AwgRate'); if(ar&&pd.awgRate) ar.value=pd.awgRate;
   var er=document.getElementById('vmP2ExecRate'); if(er&&pd.execRate) er.value=pd.execRate;
   var dc=document.getElementById('vmP2DevCost'); if(dc&&pd.devCost!=null) dc.value=pd.devCost; _costNotEstSync();
@@ -60264,6 +60270,7 @@ function openValModal(order) {
   try{ if(order && order.id && typeof _byId === 'function'){ var _lv = _byId(order.id); if(_lv) order = _lv; } }catch(e){}
   valModalOrder = order;
   _VL.cur = null; _VL.p2 = null; _VL_SKIP = { cur:[], p2:[] };   // §VAL-LINK (v2.544) — decided by the restored data, else by content
+  _VFS.cur = null; _VFS.p2 = null;   // §FP-SYNC (v2.879) — restored from the saved valuation below
   document.getElementById('valModalBadge').textContent = order.id;
   document.getElementById('valModalAddr').textContent  = order.address + ', ' + order.city;
   document.getElementById('valModalMeta').textContent  = 'Appraiser: ' + order.appraiser + '  ·  Type: ' + order.type;
@@ -60831,6 +60838,7 @@ function _valLinkBar(side){
     + '<button type="button" class="' + (!on ? 'on' : '') + '" aria-pressed="' + (!on) + '" onclick="valLinkSet(\'' + side + '\',false)">✎ Manual</button></div>'
     // §VAL-SYNC-BTN (v2.545) — right beside Manual (the owner's placement): rebuild the areas from Project Data
     + '<button type="button" class="vl-sync" onclick="valSyncAreasAsk(\'' + side + '\')" title="Replace the areas below with Project Data (asks first)">⟳ Sync Areas</button>'
+    + fpsValBtnHtml(side)   // §FP-SYNC (v2.879) — red / yellow / green SYNC: areas only, never rates, % or other rows
     + '<span class="vl-hint">' + (on
         ? 'Descriptions and areas come from Project Data and are locked. Enter the rate and %. Click a row\u2019s 🔒 to unlock it — then you can edit or delete it.'
         : 'Every row is typed by hand. Switch to Linked to take the parcels, buildings and areas from Project Data.') + '</span>';
@@ -60981,6 +60989,343 @@ function _valLinkKeys(bodyId, rows){
   rows.forEach(function(r, i){ if(trs[i]){ if(r && r.link) trs[i].dataset.link = r.link; else delete trs[i].dataset.link; } });
 }
 try{ window.valLinkSet = valLinkSet; }catch(e){}
+// ╔══════════════════════════════════════════════════════════════════════════════╗
+// ║  §FP-SYNC (v2.879) — SIGMA Floorplan → Project Data → Valuation, with SYNC    ║
+// ║                                                                              ║
+// ║  ASKED FOR: "Add a connection link to the PROJECT DATA-> PARCEL INFO &        ║
+// ║  BUILDING INFO -> where the Data from the SIGMA FLOORPLAN would populate the  ║
+// ║  info of these SECTIONS, and then by a click of a SYNC Button (with the Sync  ║
+// ║  Icon) would Sync the data to the PROJECT DATA section and from the           ║
+// ║  Valuation, the user could Sync the data into the Valuation page, for both    ║
+// ║  Current Valuation and Presumable valuation … The Sync Button by default is   ║
+// ║  RED, if GREEN, it means its UPDATED and if its Yellow, it means the data     ║
+// ║  from either the SIGMA Floorpan and/or PROJECT DATA has been changed but not  ║
+// ║  Updated." Also: hiding the fences on the plan keeps them in the sync; only   ║
+// ║  DELETED fences drop out (FENCING SHARED / FENCING OWNED).                    ║
+// ║                                                                              ║
+// ║  FOUR targets, each with its own button:                                      ║
+// ║    pdParcel / pdBuilding — strip at the top of Project Data › Parcel Info /  ║
+// ║      Building Info: the saved plan's figures beside the fields they fill.     ║
+// ║      SYNC writes them into the form and saves through the normal Project      ║
+// ║      Data save (_editLocalSave → _editPushToServer). A field is only written  ║
+// ║      when the plan has a figure for it; a figure that drops to 0 (fences      ║
+// ║      deleted) clears ONLY a field this button wrote before.                   ║
+// ║    cur / p2 — on the Valuation link bar of Current / Presumable: Project      ║
+// ║      Data's parcels, buildings and areas into the valuation rows. AREAS       ║
+// ║      ONLY: a matching row (its link key, else its name) gets the new area,    ║
+// ║      a missing one is added with no rate; rates, % and other rows are never   ║
+// ║      touched and nothing is removed. Asks first, listing old → new.           ║
+// ║                                                                              ║
+// ║  COLOUR = stored fingerprint vs live fingerprint of what the button copies:   ║
+// ║    RED    never synced (no fingerprint stored);                               ║
+// ║    GREEN  stored == live, and the target still holds what was copied;         ║
+// ║    YELLOW synced before, but the source changed since (the plan for Project   ║
+// ║           Data; Project Data — or the plan upstream of it — for Valuation),   ║
+// ║           or the copied values were edited by hand afterwards.                ║
+// ║  Stored with the data it describes, so one save keeps both in step:           ║
+// ║    order.fpSync.pdParcel / .pdBuilding → extra_data (Project Data save);       ║
+// ║    valData.fpSync / valData.presumData.fpSync → val_data (Valuation save).    ║
+// ║  Re-checked when Project Data / the Valuation opens, on every field edit,     ║
+// ║  and on 'sigma:fp-saved' (every floor plan save, sigma-host.js).              ║
+// ╚══════════════════════════════════════════════════════════════════════════════╝
+var _VFS = { cur:null, p2:null };
+var FPS = { fp:{}, at:{}, err:{}, loading:{}, t:null, vt:null };
+var FPS_MAP = {
+  building: [
+    ['eGLA','gla','gla','Building Size (GLA · liveable)','m²',2],
+    ['eBeds','beds','beds','Bedrooms','',0],
+    ['eBaths','baths','baths','Bathrooms','',0],
+    ['eStorage','storage','storage','Storage','m²',2],
+    ['eFlooring','flooring','flooring','Flooring','m²',2],
+    ['eParking','parking','parking','Parking (parking + garage / carport)','m²',2],
+    ['ePool','pool','pool','Pool','m²',2],
+    ['eJacuzzi','jacuzzi','jacuzzi','Jacuzzi','m²',2],
+    ['eFencingShared','fenceShared','fencingShared','Fencing Shared','m',2],
+    ['eFencingOwned','fenceOwned','fencingOwned','Fencing Owned','m',2]
+  ],
+  parcel: [
+    ['eBackyard','backyard','backyard','Backyard','m²',2],
+    ['eRoofTop','roofTop','roofTop','Roof Top','m²',2],
+    ['eRoofTerrace','roofTerrace','roofTerrace','Roof Terrace','m²',2],
+    ['eStaircase','staircase','staircase','Staircase','m²',2]
+  ]
+};
+var FPS_COL = { red:'#d93025', green:'#1f9d55', yellow:'#e0a400' };
+function _fpsKey(t){ return t === 'parcel' ? 'pdParcel' : 'pdBuilding'; }
+function _fpsHash(s){ var h = 5381; s = String(s); for(var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function _fpsN(v){ var n = parseFloat(v); return isFinite(n) ? n : 0; }
+function _fpsSame(a, b){ return Math.abs(_fpsN(a) - _fpsN(b)) < 0.005; }
+function _fpsFmt(n, dec){ n = _fpsN(n); return dec ? n.toFixed(dec) : String(Math.round(n)); }
+function _fpsEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function _fpsWho(){ try{ return (typeof _ctrActor === 'function' && _ctrActor()) || (typeof _authUser !== 'undefined' && _authUser && (_authUser.name || _authUser.email)) || ''; }catch(e){ return ''; } }
+function _fpsWhen(iso){ try{ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); }catch(e){ return ''; } }
+function _fpsIcon(col, px){
+  px = px || 15;
+  return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;">'
+    + '<path d="M20 11a8 8 0 0 0-14.6-4.5"/><path d="M5 3v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5"/><path d="M19 21v-4h-4"/></svg>';
+}
+// The live figures a Project Data button copies: { field: number } for every mapped field (0 = the plan has none).
+function _fpsPdLive(t, v){ var o = {}; FPS_MAP[t].forEach(function(f){ o[f[0]] = v ? _fpsN(v[f[1]]) : 0; }); return o; }
+function _fpsPdFp(live){ return _fpsHash(JSON.stringify(Object.keys(live).sort().map(function(k){ return [k, Math.round(live[k] * 100)]; }))); }
+// What Project Data holds now: the open form when it is this order, else the order itself.
+function _fpsField(o, f){
+  if(typeof editingOrder !== 'undefined' && editingOrder && o && editingOrder.id === o.id){ var el = document.getElementById(f[0]); if(el) return el.value; }
+  var x = o ? o[f[2]] : ''; return x == null ? '' : x;
+}
+function _fpsOrder(id){ try{ return (typeof _byId === 'function' && _byId(id)) || null; }catch(e){ return null; } }
+// → { state:'red'|'yellow'|'green', why, tip }
+function fpsPdState(t, o, res){
+  var sync = (o && o.fpSync && o.fpSync[_fpsKey(t)]) || null;
+  var sec = t === 'parcel' ? 'Parcel Info' : 'Building Info';
+  if(!res) return sync ? { state:'yellow', why:'checking', tip:'Synced ' + _fpsWhen(sync.at) + ' — checking the SIGMA Floorplan…' } : { state:'red', why:'checking', tip:'Not synced yet — checking the SIGMA Floorplan…' };
+  if(!res.has) return sync ? { state:'yellow', why:'src', tip:'The SIGMA Floorplan this was synced from (' + _fpsWhen(sync.at) + ') is no longer there.' }
+                           : { state:'red', why:'none', tip:'No SIGMA Floorplan for this job yet — draw one (Quick View › SIGMA Floorplan), then SYNC.' };
+  var live = _fpsPdLive(t, res.v);
+  if(!sync) return { state:'red', why:'never', tip:'Not synced: ' + sec + ' has never been filled from the SIGMA Floorplan. Click SYNC to copy the figures below.' };
+  if(sync.fp !== _fpsPdFp(live)) return { state:'yellow', why:'src', tip:'Not up to date: the SIGMA Floorplan changed after the last sync (' + _fpsWhen(sync.at) + '). Click SYNC to update ' + sec + '.' };
+  var edited = FPS_MAP[t].filter(function(f){
+    if((sync.wrote || []).indexOf(f[0]) < 0) return false;
+    var cur = _fpsField(o, f), want = sync.vals ? sync.vals[f[0]] : 0;
+    return !(_fpsN(want) > 0 ? _fpsSame(cur, want) : (String(cur).trim() === '' || _fpsN(cur) === 0));
+  }).map(function(f){ return f[3]; });
+  if(edited.length) return { state:'yellow', why:'tgt', tip:'Not up to date: changed in Project Data after the last sync — ' + edited.join(', ') + '. Click SYNC to put the SIGMA Floorplan figures back.' };
+  return { state:'green', why:'ok', tip:'Synced ' + _fpsWhen(sync.at) + (sync.by ? ' by ' + sync.by : '') + ': ' + sec + ' matches the SIGMA Floorplan' + (res.rev ? ' (plan version ' + res.rev + ')' : '') + '.' };
+}
+function _fpsBtn(st, label, onclick, id, disabled){
+  var col = FPS_COL[st.state] || FPS_COL.red, ink = st.state === 'yellow' ? '#1c1917' : '#fff';
+  return '<button type="button" class="fps-btn"' + (id ? ' id="' + id + '"' : '') + (disabled ? ' disabled' : '') + ' data-state="' + st.state + '" title="' + _fpsEsc(st.tip) + '" aria-label="' + _fpsEsc(label + ' — ' + st.tip) + '" onclick="' + onclick + '" '
+    + 'style="display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:8px;border:1px solid ' + col + ';background:' + col + ';color:' + ink + ';font:800 12px Sora,system-ui,sans-serif;letter-spacing:.05em;cursor:' + (disabled ? 'not-allowed;opacity:.75' : 'pointer') + ';white-space:nowrap;">'
+    + _fpsIcon(ink) + _fpsEsc(label) + '</button>';
+}
+// Read (or re-read) the job's saved plan figures; repaint whatever is showing that job.
+function fpsLoad(oid, fresh){
+  if(!oid || typeof window.fpSyncRead !== 'function') return Promise.resolve(null);
+  if(FPS.loading[oid] && !fresh) return FPS.loading[oid];
+  var p = window.fpSyncRead(oid, !!fresh).then(function(r){ FPS.fp[oid] = r; FPS.at[oid] = Date.now(); delete FPS.err[oid]; return r; },
+    function(e){ FPS.err[oid] = (e && e.message) || String(e); return null; });
+  FPS.loading[oid] = p;
+  p.then(function(){ if(FPS.loading[oid] === p) delete FPS.loading[oid]; fpsPdRender(true); fpsValRefresh(); });
+  return p;
+}
+// Paint both Project Data strips. noFetch: repaint from what is cached (field edits).
+function fpsPdRender(noFetch){
+  var o = (typeof editingOrder !== 'undefined') ? editingOrder : null;
+  [['parcel','fpsStripParcel'],['building','fpsStripBuilding']].forEach(function(p){
+    var box = document.getElementById(p[1]); if(!box) return;
+    if(!o || !o.id){ box.innerHTML = ''; return; }
+    box.innerHTML = _fpsStripHtml(p[0], o, FPS.fp[o.id] || null, FPS.err[o.id] || '');
+    var d = box.querySelector('details'); if(d) d.addEventListener('toggle', function(){ FPS['open_' + p[0]] = d.open; });
+  });
+  if(o && o.id && !noFetch && !FPS.loading[o.id] && (!FPS.fp[o.id] || Date.now() - (FPS.at[o.id] || 0) > 15000)) fpsLoad(o.id, true);   // a tab switch re-uses a read under 15 s old
+}
+function _fpsStripHtml(t, o, res, err){
+  var st = fpsPdState(t, o, res), sec = t === 'parcel' ? 'Parcel Info' : 'Building Info', col = FPS_COL[st.state];
+  var meta = err ? '<span style="color:#b3261e;">Could not read the SIGMA Floorplan: ' + _fpsEsc(err) + '</span>'
+    : !res ? 'Checking the SIGMA Floorplan…'
+    : !res.has ? 'No SIGMA Floorplan for this job yet'
+    : 'Saved plan version ' + res.rev + (res.saved_at ? ' · ' + _fpsEsc(_fpsWhen(res.saved_at)) : '');
+  var h = '<div style="border:1.5px solid ' + col + ';border-radius:10px;padding:9px 12px;margin:0 0 14px;background:rgba(200,146,42,.04);">'
+    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +   _fpsIcon(col, 18)
+    +   '<div style="flex:1;min-width:180px;"><div style="font-size:12.5px;font-weight:800;color:var(--ink);">SIGMA Floorplan → ' + sec + '</div>'
+    +   '<div class="fps-tip" style="font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.45;">' + meta + ' — ' + _fpsEsc(st.tip) + '</div></div>'
+    +   _fpsBtn(st, 'SYNC', 'fpsPdSync(\'' + t + '\')', 'fpsPdBtn-' + t, !(res && res.has))
+    + '</div>';
+  if(res && res.has){
+    var v = res.v, sync = (o.fpSync && o.fpSync[_fpsKey(t)]) || null;
+    var open = (FPS['open_' + t] != null) ? FPS['open_' + t] : st.state !== 'green';
+    var c = 'padding:2px 6px;font-size:11.5px;line-height:1.3;border:0;', th = c + 'font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;';
+    h += '<details' + (open ? ' open' : '') + ' style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--ink);">Figures from the plan</summary>'
+      + '<table class="fps-tbl" style="width:100%;border-collapse:collapse;margin-top:4px;"><tr><th style="' + th + 'text-align:left;">Project Data field</th><th style="' + th + 'text-align:right;">SIGMA Floorplan</th><th style="' + th + 'text-align:right;">Project Data now</th></tr>';
+    FPS_MAP[t].forEach(function(f){
+      var fv = _fpsN(v[f[1]]), cur = _fpsField(o, f), has = fv > 0;
+      var differs = has ? !_fpsSame(cur, fv) : !!(sync && (sync.wrote || []).indexOf(f[0]) >= 0 && String(cur).trim() !== '');
+      var src = (v.src && v.src[f[1]] && v.src[f[1]].length) ? ' <span style="color:var(--muted);font-weight:400;">(' + _fpsEsc(v.src[f[1]].join(', ')) + ')</span>' : '';
+      h += '<tr data-field="' + f[0] + '" style="border-top:1px solid var(--border);' + (differs ? 'background:rgba(224,164,0,.10);' : '') + '">'
+        + '<td style="' + c + '">' + _fpsEsc(f[3]) + (f[4] ? ' <span style="color:var(--muted);">(' + f[4] + ')</span>' : '') + src + '</td>'
+        + '<td style="' + c + 'text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">' + (has ? _fpsFmt(fv, f[5]) : '<span style="color:var(--muted);font-weight:400;">—</span>') + '</td>'
+        + '<td style="' + c + 'text-align:right;font-variant-numeric:tabular-nums;">' + (String(cur).trim() === '' ? '<span style="color:var(--muted);">empty</span>' : _fpsEsc(cur)) + '</td></tr>';
+    });
+    h += '</table>';
+    var info = [];
+    if(t === 'building'){
+      if(v.gross) info.push('Gross building area ' + _fpsFmt(v.gross, 2) + ' m²');
+      if(v.covered) info.push('Covered outdoor ' + _fpsFmt(v.covered, 2) + ' m²');
+      if(v.garage) info.push('Garage / carport ' + _fpsFmt(v.garage, 2) + ' m² (in Parking)');
+      if(v.uncovered) info.push('Uncovered outdoor ' + _fpsFmt(v.uncovered, 2) + ' m²');
+      var apts = (v.units || []).filter(function(u){ return u.kind === 'apartment'; });
+      if(apts.length) info.push(apts.length + ' apartment' + (apts.length === 1 ? '' : 's') + ': ' + apts.map(function(u){ return _fpsEsc(u.name) + ' ' + _fpsFmt(u.liveable, 2) + ' m²' + (u.type ? ' (' + _fpsEsc(u.type) + ')' : ''); }).join(', '));
+      if(v.fenceCount || v.fenceShared || v.fenceOwned) info.push('Fencing is measured along the fence line, in metres' + (v.fencesHidden ? ' · fences are HIDDEN on the plan and still counted — only deleting them removes them' : ''));
+    } else {
+      info.push('Parcel Size is not in the floor plan (the plan has no parcel boundary) — enter it here');
+      info.push('Backyard, Roof Top, Roof Terrace and Staircase come from rooms named so on the plan');
+    }
+    if(info.length) h += '<div class="fps-info" style="font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.5;">Also on the plan / notes: ' + info.join(' · ') + '</div>';
+    h += '</details>';
+  }
+  return h + '</div>';
+}
+function _fpsSetv(id, val){
+  var el = document.getElementById(id); if(!el) return false;
+  el.value = val;
+  try{ el.dispatchEvent(new Event('input', { bubbles:true })); el.dispatchEvent(new Event('change', { bubbles:true })); }catch(e){}
+  return true;
+}
+// SYNC on Parcel Info / Building Info: plan → form → the normal Project Data save.
+async function fpsPdSync(t){
+  var o = (typeof editingOrder !== 'undefined') ? editingOrder : null; if(!o || !o.id || !FPS_MAP[t]) return;
+  var res = null;
+  try{ res = await window.fpSyncRead(o.id, true); FPS.fp[o.id] = res; delete FPS.err[o.id]; }
+  catch(e){ FPS.err[o.id] = (e && e.message) || String(e); fpsPdRender(true); try{ _editToast('⚠ Could not read the SIGMA Floorplan — nothing was changed', true); }catch(_){} return; }
+  if(!res || !res.has){ fpsPdRender(true); try{ _editToast('⚠ This job has no SIGMA Floorplan yet — nothing to sync', true); }catch(_){} return; }
+  if(typeof editingOrder === 'undefined' || editingOrder !== o) return;   // moved on while reading
+  var key = _fpsKey(t), prev = (o.fpSync && o.fpSync[key]) || null, live = _fpsPdLive(t, res.v);
+  var changes = [], wrote = [];
+  FPS_MAP[t].forEach(function(f){
+    var nv = live[f[0]], cur = String(_fpsField(o, f)).trim();
+    if(nv > 0){
+      wrote.push(f[0]);
+      if(!(cur !== '' && _fpsSame(cur, nv))) changes.push({ f:f, old:cur, nv:_fpsFmt(nv, f[5]) });
+    } else if(prev && (prev.wrote || []).indexOf(f[0]) >= 0 && cur !== ''){
+      changes.push({ f:f, old:cur, nv:'' });   // e.g. the fences were deleted: clear what this button put there
+    }
+  });
+  var over = changes.filter(function(c){ return c.old !== ''; });
+  if(over.length && !confirm('SYNC ' + (t === 'parcel' ? 'Parcel Info' : 'Building Info') + ' from the SIGMA Floorplan?\n\nThese Project Data values change:\n'
+      + over.map(function(c){ return '• ' + c.f[3] + ': ' + c.old + ' → ' + (c.nv === '' ? '(empty)' : c.nv + (c.f[4] ? ' ' + c.f[4] : '')); }).join('\n')
+      + (changes.length > over.length ? '\n\n…and ' + (changes.length - over.length) + ' empty field(s) are filled in.' : ''))) return;
+  changes.forEach(function(c){ _fpsSetv(c.f[0], c.nv); });
+  var rec = { fp:_fpsPdFp(live), at:new Date().toISOString(), by:_fpsWho(), rev:res.rev || 0, vals:live, wrote:wrote };
+  [o, _fpsOrder(o.id)].forEach(function(x){ if(x){ x.fpSync = Object.assign({}, x.fpSync || {}); x.fpSync[key] = rec; } });
+  try{ appLog('ACTION', 'PDATA', 'SIGMA Floorplan → ' + (t === 'parcel' ? 'Parcel' : 'Building') + ' Info synced on ' + o.id + ': ' + (changes.map(function(c){ return c.f[3] + ' ' + (c.old || '∅') + '→' + (c.nv || '∅'); }).join(', ') || 'no change')); }catch(e){}
+  fpsPdRender(true);
+  try{ _editDirty = true; _editLocalSave(); }catch(e){}
+  var saved = true;
+  try{ await _editPushToServer(); }catch(e){ saved = false; }   // it shows its own error
+  if(saved){ try{ _editToast('✓ ' + (t === 'parcel' ? 'Parcel' : 'Building') + ' Info synced from the SIGMA Floorplan' + (changes.length ? ' — ' + changes.length + ' field' + (changes.length === 1 ? '' : 's') + ' updated' : ' — already up to date'), false); }catch(e){} }
+  fpsPdRender(true);
+}
+
+// ── Valuation side ─────────────────────────────────────────────────────────────
+// What a Valuation SYNC copies: Project Data's parcels / buildings / areas, as { key: area } (only ones with an area).
+function _fpsValLive(o){
+  var src = _valLinkSource(o), out = {};
+  src.forEach(function(rows){ rows.forEach(function(w){ if(w.area !== '') out[w.key] = Math.round(_fpsN(w.area) * 100) / 100; }); });
+  return { src:src, vals:out };
+}
+function _fpsValFp(vals){ return _fpsHash(JSON.stringify(Object.keys(vals).sort().map(function(k){ return [k, Math.round(vals[k] * 100)]; }))); }
+function _fpsRowsOf(side){
+  var out = []; (_VL_SIDES[side].bodies || []).forEach(function(id, t){ var b = document.getElementById(id); if(b) Array.prototype.forEach.call(b.querySelectorAll('tr'), function(tr){ out.push({ tr:tr, t:t, body:id }); }); });
+  return out;
+}
+function _fpsArea(tr){ var n = tr.querySelectorAll('input[type="number"]')[0]; return n ? n.value : ''; }
+function _fpsLabel(tr){ return String((tr.querySelector('.val-label-input') || {}).value || ''); }
+function fpsValState(side){
+  var o = (typeof valModalOrder !== 'undefined' && valModalOrder) ? (_fpsOrder(valModalOrder.id) || valModalOrder) : null;
+  var which = side === 'p2' ? 'Presumable' : 'Current', sync = _VFS[side];
+  if(!o) return { state:'red', tip:'' };
+  if(!sync) return { state:'red', tip:'Not synced: the ' + which + ' Valuation areas have never been synced from Project Data. Click to copy them (areas only — rates and % stay).' };
+  var live = _fpsValLive(o).vals;
+  if(sync.fp !== _fpsValFp(live)){
+    var ch = Object.keys(Object.assign({}, live, sync.vals || {})).filter(function(k){ return !_fpsSame(live[k], (sync.vals || {})[k]); });
+    return { state:'yellow', tip:'Not up to date: Project Data changed after the last sync (' + _fpsWhen(sync.at) + ')' + (ch.length ? ' — ' + ch.join(', ') : '') + '. Click to update the areas.' };
+  }
+  // the plan upstream: Project Data was synced from it, and the plan changed since
+  var res = FPS.fp[o.id];
+  if(res){ var up = ['parcel','building'].filter(function(t){ return o.fpSync && o.fpSync[_fpsKey(t)] && fpsPdState(t, o, res).why === 'src'; });
+    if(up.length) return { state:'yellow', tip:'Not up to date: the SIGMA Floorplan changed after Project Data ' + up.map(function(t){ return t === 'parcel' ? 'Parcel Info' : 'Building Info'; }).join(' / ') + ' was synced. SYNC Project Data first, then here.' }; }
+  var rows = _fpsRowsOf(side), edited = Object.keys(sync.vals || {}).filter(function(k){
+    var r = rows.filter(function(x){ return x.tr.dataset.link === k; })[0];
+    return r && !_fpsSame(_fpsArea(r.tr), sync.vals[k]);
+  });
+  if(edited.length) return { state:'yellow', tip:'Not up to date: areas changed here after the last sync — ' + edited.join(', ') + '. Click to put the Project Data areas back.' };
+  return { state:'green', tip:'Synced ' + _fpsWhen(sync.at) + (sync.by ? ' by ' + sync.by : '') + ': the ' + which + ' Valuation areas match Project Data.' };
+}
+function fpsValBtnHtml(side){
+  // the plan figures (for the upstream check) load once per job; when they arrive fpsLoad repaints this button
+  try{ if(typeof valModalOrder !== 'undefined' && valModalOrder && valModalOrder.id && !FPS.fp[valModalOrder.id] && !FPS.loading[valModalOrder.id] && !FPS.err[valModalOrder.id]) fpsLoad(valModalOrder.id, false); }catch(e){}
+  try{ return _fpsBtn(fpsValState(side), 'SYNC', 'fpsValSync(\'' + side + '\')', 'fpsValBtn-' + side); }catch(e){ return ''; }
+}
+function fpsValRefresh(){
+  ['cur','p2'].forEach(function(side){
+    var b = document.getElementById('fpsValBtn-' + side); if(!b) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = fpsValBtnHtml(side);
+    if(tmp.firstChild) b.replaceWith(tmp.firstChild);
+  });
+}
+// Find the row a Project Data item belongs to: its link key, else a row whose NAME says it is that item.
+function _fpsValFind(side, w, t, taken, o){
+  var rows = _fpsRowsOf(side).filter(function(r){ return r.t === t && taken.indexOf(r.tr) < 0; });
+  var hit = rows.filter(function(r){ return r.tr.dataset.link === w.key; })[0];
+  if(hit) return hit.tr;
+  var re = _VL_MATCH[w.key]
+    || (w.key === 'bldg1' ? new RegExp('\\b(house|building( 1)?|main|ground floor|' + String((o && o.buildType) || 'house').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')\\b', 'i')
+    : /^bldg(\d)$/.test(w.key) ? new RegExp('building\\s*' + w.key.slice(4) + '\\b', 'i')
+    : w.key === 'parcel1' ? /\b(parcel( 1)?|main parcel|lot)\b/i
+    : /^parcel(\d)$/.test(w.key) ? new RegExp('parcel\\s*' + w.key.slice(6) + '\\b', 'i') : null);
+  if(!re) return null;
+  hit = rows.filter(function(r){ var l = _fpsLabel(r.tr); return !r.tr.dataset.link && re.test(l) && !(w.key === 'parcel1' && /parcel\s*[2-9]/i.test(l)); })[0];
+  return hit ? hit.tr : null;
+}
+async function fpsValSync(side){
+  var S = _VL_SIDES[side]; if(!S || typeof valModalOrder === 'undefined' || !valModalOrder) return;
+  var which = side === 'p2' ? 'Presumable' : 'Current';
+  try{ var _lv = _fpsOrder(valModalOrder.id); if(_lv) valModalOrder = _lv; }catch(e){}
+  try{ if(typeof _valFreshenOrder === 'function') await _valFreshenOrder(valModalOrder.id); }catch(e){}   // §VAL-SYNC-FRESH: Project Data saved on another screen
+  var o = valModalOrder, L = _fpsValLive(o), skip = _VL_SKIP[side] || [], taken = [], plan = [];
+  L.src.forEach(function(rows, t){
+    rows.forEach(function(w){
+      if(w.area === '') return;
+      var tr = _fpsValFind(side, w, t, taken, o), a = _fpsFmt(w.area, 2);
+      if(tr){
+        taken.push(tr);
+        if(String(_fpsArea(tr)).trim() === '' || !_fpsSame(_fpsArea(tr), w.area)) plan.push({ tr:tr, w:w, t:t, old:_fpsArea(tr), nv:a, label:_fpsLabel(tr) || w.label });
+        else plan.push({ tr:tr, w:w, t:t, same:true });
+      } else plan.push({ add:true, w:w, t:t, nv:a, label:w.label });
+    });
+  });
+  // An area that is gone from Project Data (e.g. the fences were deleted): its own linked row goes to 0 — the row stays.
+  _VL_EXTRAS.forEach(function(x){
+    if(L.vals[x[0]] != null) return;
+    var r = _fpsRowsOf(side).filter(function(r){ return r.t === 2 && r.tr.dataset.link === x[0] && _fpsN(_fpsArea(r.tr)) !== 0; })[0];
+    if(r) plan.push({ tr:r.tr, w:{ key:x[0], label:x[1] }, t:2, old:_fpsArea(r.tr), nv:'0', label:_fpsLabel(r.tr) || x[1] });
+  });
+  var todo = plan.filter(function(p){ return !p.same; });
+  if(todo.length && !confirm('SYNC the ' + which + ' Valuation areas from Project Data?\n\n'
+      + todo.map(function(p){ return p.add ? '• ' + p.label + ' — new row: ' + p.nv + ' (enter its rate)' : '• ' + p.label + ': ' + (String(p.old).trim() === '' ? 'empty' : p.old) + ' → ' + p.nv; }).join('\n')
+      + '\n\nOnly the areas change. Rates and % stay as they are, and no row is removed.')) return;
+  todo.forEach(function(p){
+    var tr = p.tr;
+    if(p.add){ S.add(S.bodies[p.t], p.label); tr = document.getElementById(S.bodies[p.t]).lastElementChild; var pct = tr.querySelectorAll('input[type="number"]')[2]; if(pct && !pct.value) pct.value = '100'; }
+    var n = tr.querySelectorAll('input[type="number"]')[0]; if(n) n.value = p.nv;
+    p.tr = tr;
+  });
+  plan.forEach(function(p){
+    if(!p.tr || p.tr.dataset.link || skip.indexOf(p.w.key) >= 0) return;
+    p.tr.dataset.link = p.w.key;   // this row IS that Project Data item from now on (the §VAL-LINK key, saved with the row)
+    if(_VL[side] === true){ try{ _valLinkLock(p.tr, true); }catch(e){} }
+  });
+  _VFS[side] = { fp:_fpsValFp(L.vals), at:new Date().toISOString(), by:_fpsWho(), vals:L.vals };
+  try{ S.calc(); }catch(e){}
+  try{ _valDecorateMoveBtns(); }catch(e){}
+  _valDirty = true;
+  try{ _valLocalSave(); }catch(e){}
+  try{ _valSetStatus('q', which + ' areas synced from Project Data' + (todo.length ? ' (' + todo.length + ' change' + (todo.length === 1 ? '' : 's') + ')' : ' — already up to date'), 'Save to keep them'); }catch(e){}
+  try{ appLog('ACTION', 'VALUATION', 'SYNC (' + which + ') on ' + o.id + ': ' + (todo.map(function(p){ return p.label + ' ' + (p.add ? '+' : (p.old || '∅') + '→') + p.nv; }).join(', ') || 'no change')); }catch(e){}
+  fpsValRefresh();
+}
+try{ window.fpsPdSync = fpsPdSync; window.fpsValSync = fpsValSync; window.fpsPdRender = fpsPdRender; window.fpsValRefresh = fpsValRefresh; window.fpsPdState = fpsPdState; window.fpsValState = fpsValState; window._VFS = _VFS; window.FPS = FPS; }catch(e){}
+// Re-check on every edit of the fields a button copied, and on every floor plan save.
+document.addEventListener('input', function(e){
+  var t = e.target; if(!t || !t.closest) return;
+  if(t.closest('#eParcel,#eBuilding')){ clearTimeout(FPS.t); FPS.t = setTimeout(function(){ fpsPdRender(true); }, 250); }
+  if(t.closest('#vmParcelBody,#vmBuildBody,#vmCustomBody,#vmP2ParcelBody,#vmP2BuildBody,#vmP2CustomBody')){ clearTimeout(FPS.vt); FPS.vt = setTimeout(fpsValRefresh, 250); }
+}, true);
+window.addEventListener('sigma:fp-saved', function(e){
+  var oid = e && e.detail && e.detail.oid; if(!oid) return;
+  var showing = (typeof editingOrder !== 'undefined' && editingOrder && editingOrder.id === oid) || (typeof valModalOrder !== 'undefined' && valModalOrder && valModalOrder.id === oid);
+  if(showing) fpsLoad(oid, false); else delete FPS.fp[oid];
+});
 
 // §VAL-MOVE-ROWS (v2.159) — reorder rows Up/Down in any Valuation table (Parcel,
 // Building, Custom Areas, Value Adjustments). _valCapture()/vmAdjCapture() read
@@ -61068,6 +61413,7 @@ function restoreVMData(data) {
   //   kept: an empty array leaves the starter rows alone, so nothing already stored
   //   changes meaning underneath the user.
   var _rowsExplicit = !!(data && data._rowsExplicit);
+  try{ if(data) _VFS.cur = (data.fpSync && typeof data.fpSync === 'object') ? data.fpSync : null; }catch(e){}   // §FP-SYNC (v2.879)
   function fillBody(bodyId, rows) {
     var body = document.getElementById(bodyId);
     if (!body) return;
@@ -80644,6 +80990,7 @@ function _toRow(o) {
       pool:(o.pool!=null&&o.pool!==''?o.pool:undefined),            // §POOL-AREAS (v2.544)
       jacuzzi:(o.jacuzzi!=null&&o.jacuzzi!==''?o.jacuzzi:undefined),
       storage:(o.storage!=null&&o.storage!==''?o.storage:undefined),   // §STORAGE-AREA (v2.719)
+      fpSync:((o.fpSync&&typeof o.fpSync==='object'&&Object.keys(o.fpSync).length)?o.fpSync:undefined),   // §FP-SYNC (v2.879) — what the Parcel / Building Info SYNC buttons last copied from the SIGMA Floorplan; only when set
       costItems:(o.costItems&&typeof o.costItems==='object')?o.costItems:null,
       costQty:(o.costQty&&typeof o.costQty==='object'&&Object.keys(o.costQty).length)?o.costQty:undefined,   // §COST-QTY (v2.663)
       costTotal:(o.costTotal!=null?o.costTotal:''),
@@ -81022,6 +81369,7 @@ function _fromRow(row, order) {
       order.pool        = (x.pool        != null && x.pool        !== '') ? x.pool        : '';   // §POOL-AREAS (v2.544)
       order.jacuzzi     = (x.jacuzzi     != null && x.jacuzzi     !== '') ? x.jacuzzi     : '';
       order.storage     = (x.storage     != null && x.storage     !== '') ? x.storage     : '';   // §STORAGE-AREA (v2.719)
+      order.fpSync      = (x.fpSync && typeof x.fpSync === 'object' && !Array.isArray(x.fpSync)) ? x.fpSync : {};   // §FP-SYNC (v2.879) — unconditional: absent = never synced
       if (x.costTotal    !=null && x.costTotal    !=='') order.costTotal     = x.costTotal;
       if (x.costItems && typeof x.costItems==='object')  order.costItems     = x.costItems;
       order.costQty = (x.costQty && typeof x.costQty==='object' && !Array.isArray(x.costQty)) ? x.costQty : {};   // §COST-QTY (v2.663) — read back unconditionally
@@ -89407,6 +89755,7 @@ function switchETab(el,panelId){
   if(eb)eb.classList.toggle('map-mode',isMap);if(eo)eo.classList.toggle('map-mode',isMap);
   if(isMap)setTimeout(mlocOpenTab,400);
   if(panelId==='eFloorPlan'){try{fpPanelRender();}catch(e){try{console.error('[FP-JOB] panel',e);}catch(_e){}}}   // §FP-JOB (v2.778)
+  if(panelId==='eParcel'||panelId==='eBuilding'){try{fpsPdRender();}catch(e){try{console.error('[FP-SYNC] strip',e);}catch(_e){}}}   // §FP-SYNC (v2.879)
   // §BILLING-STEP (v2.306) — #eBillingBody starts EMPTY and is only ever filled by
   //   finBillingRender(), and that call lived solely in the Billing TAB's inline onclick.
   //   Every other route into the panel — the footer "Next >" off the Cost tab (eStep) and
@@ -96537,7 +96886,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
    * 0. CONSTANTS / ENUMS
    * ------------------------------------------------------------------------ */
   var VERSION = '0.2.0-engine';
-  var MODULE_VERSION = 'v1.35.0';   // Professional Floor Plan Reconstructor — module version (bump on each release)
+  var MODULE_VERSION = 'v1.36.0';   // Professional Floor Plan Reconstructor — module version (bump on each release)
   // v1.1.0 — P-2 Point3 (Z-bearing coordinates, no hardcoded zero in exporters)
   //          P-1 Building/Level/Revision hierarchy; per-level + multi-unit DXF export
   // v1.2.0 — ARTBOARDS: one clean canvas per level (Magicplan model). Per-level geometry,
@@ -97508,7 +97857,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
    * elevation 0 — which is exactly where its geometry already was. It is
    * idempotent, so it is safe to call on every load and before every export.
    * ------------------------------------------------------------------------ */
-  var LEVEL_OBJECT_COLLECTIONS = ['walls', 'doors', 'windows', 'rooms', 'texts', 'dimensions', 'references', 'photo_pins', 'furniture', 'dim_lines'];   // dim_lines: v1.26.0 §SMART-DIM   // furniture: v1.14.0   // photo_pins: v1.9.0
+  var LEVEL_OBJECT_COLLECTIONS = ['walls', 'doors', 'windows', 'rooms', 'texts', 'dimensions', 'references', 'photo_pins', 'furniture', 'dim_lines', 'fences'];   // fences: v1.36.0 §FENCES   // dim_lines: v1.26.0 §SMART-DIM   // furniture: v1.14.0   // photo_pins: v1.9.0
   var DEFAULT_BUILDING_ID = 'BLD_01';
   var DEFAULT_LEVEL_ID = 'LVL_01';
 
@@ -98868,6 +99217,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
     var pts = [];
     exportableOnly(model.walls).forEach(function (w) { if (w.wall_body_polygon) w.wall_body_polygon.forEach(function (p) { pts.push(p); }); pts.push(w.reference_line[0], w.reference_line[1]); });
     exportableOnly(model.rooms).forEach(function (r) { if (r.label_position) pts.push(r.label_position); });
+    if (!fencesHidden(model)) fenceList(model).forEach(function (f) { f.points.forEach(function (p) { pts.push(p); }); });   // §FENCES: a boundary fence may run beyond the house
     if (!pts.length) pts = [[0, 0], [1000, 1000]];
     var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
     var minx = Math.min.apply(null, xs), maxx = Math.max.apply(null, xs), miny = Math.min.apply(null, ys), maxy = Math.max.apply(null, ys);
@@ -99029,6 +99379,15 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
         var ff = furnitureFill(fu), fc = i !== 0 || ff.none ? 'none' : ff.water ? 'url(#pfpWater)' : ff.color;   // §FILL
         s.push(sh.closed ? '<polygon points="' + pts + '" fill="' + fc + '" stroke="' + (ff.water ? '#2b6f8f' : '#555') + '" stroke-width="' + (i === 0 ? 0.22 : 0.15) + '"/>' : '<polyline points="' + pts + '" fill="none" stroke="' + (ff.water ? '#e8f8ff' : '#555') + '" stroke-width="0.15"/>');
       });
+    });
+    // §FENCES (v1.36.0) — shared = dashed, owned = solid; hidden (project.fences_hidden) = not drawn, still counted
+    if (!fencesHidden(model)) fenceList(model).forEach(function (fc) {
+      var st = FENCE_STYLE[fenceType(fc)], pts = fc.closed ? fc.points.concat([fc.points[0]]) : fc.points;
+      s.push('<polyline class="pfp-fence pfp-fence-' + fenceType(fc) + '" points="' + poly2str(pts) + '" fill="none" stroke="' + st.color + '" stroke-width="0.5" stroke-linejoin="round"' + (st.dash ? ' stroke-dasharray="2.2,1.4"' : '') + '/>');
+      var mid = fenceMidpoint(fc); if (!mid) return;
+      var mq = P(mid.p), ang = Math.atan2(-mid.dir[1], mid.dir[0]) * 180 / Math.PI; if (ang > 90.01 || ang < -89.99) ang += 180;
+      var ta = ang * Math.PI / 180, tx = mq[0] + Math.sin(ta) * 1.4, ty = mq[1] - Math.cos(ta) * 1.4;
+      s.push('<text class="pfp-fence-lbl" x="' + round(tx, 2) + '" y="' + round(ty, 2) + '" font-size="2.3" font-family="sans-serif" font-weight="700" fill="' + st.color + '" text-anchor="middle" transform="rotate(' + round(ang, 2) + ' ' + round(tx, 2) + ' ' + round(ty, 2) + ')">' + svgEsc(fenceLabel(fc)) + '</text>');
     });
     // rooms
     exportableOnly(model.rooms).forEach(function (r) {
@@ -99198,6 +99557,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
     return {
       units: us, gla_basis: us ? us.gla_basis : 'all',
       surfaces: surfaceSchedule(model),   // §SURFACES: flooring / parking — never in GLA, liveable or gross
+      fencing: fenceSchedule(model),      // §FENCES (v1.36.0): lengths in m — never an area, never in GLA / gross
       unit: 'm²', levels: outLevels, totals: totals, rooms: count, bedrooms: us && us.bedrooms != null ? us.bedrooms : beds, bathrooms: us && us.bathrooms != null ? us.bathrooms : baths,
       // §GLA=LIVEABLE (v1.27.0) — ASKED FOR (bug, order 2026-196): "GLA area 120.36 m2 on the Sigma Floorplan page,
       //   Livable Area under INSPECT DATA -> FLOORPLAN 140.83 m2. They don't match." GLA was the 'living' class only,
@@ -99359,6 +99719,69 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
       unassigned: { rooms: un.rooms, gross_m2: m2(un.gross), liveable_m2: m2(un.liv) }, mix: mix,
       house_m2: Math.round(house * 100) / 100, apartments_m2: Math.round(apts * 100) / 100, all_m2: all, gla_basis: basis, gla_m2: Math.round(gla * 100) / 100,
       bedrooms: bb ? sum(bb, 'bedrooms') : null, bathrooms: bb ? sum(bb, 'bathrooms') : null };
+  }
+  /* §FENCES (v1.36.0) — ASKED FOR: "There are two FENCING types, FENCING SHARED, and FENCING OWNED. help create a feature
+   * to define those." and "Allow user to turn Off the Fencing, without removing the Data Sync. Only if the Fences are
+   * Deleted, then it will be removed."
+   *   model.fences = [{ id, level_id, points: [[x, y], ...] (mm), closed: bool, type: 'shared' | 'owned', status }]
+   *   model.project.fences_hidden = true → not drawn on screen or on the sheet, but STILL counted (schedule / sync).
+   * A fence is a LENGTH, never an area: it is in no GLA, gross, liveable or surface total. Only deleting it removes it. */
+  var FENCE_TYPES = [{ key: 'shared', label: 'FENCING SHARED' }, { key: 'owned', label: 'FENCING OWNED' }];
+  var FENCE_STYLE = { shared: { color: '#b0571c', dash: true }, owned: { color: '#2f6b3a', dash: false } };
+  function fenceType(f) { return f && f.type === 'shared' ? 'shared' : 'owned'; }
+  function fenceList(model) {
+    return ((model && model.fences) || []).filter(function (f) { return f && Array.isArray(f.points) && f.points.length >= 2 && (!f.status || EXPORTABLE_STATUSES.indexOf(f.status) !== -1); });
+  }
+  function fencesHidden(model) { return !!(model && model.project && model.project.fences_hidden); }
+  /** fenceLength — mm along the fence; a closed fence includes the side back to its first point */
+  function fenceLength(f) {
+    var p = (f && f.points) || [], L = 0, i;
+    for (i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (f && f.closed && p.length >= 3) L += Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
+    return L;
+  }
+  /** the point half-way along the fence, and the direction of the side it is on (for the label) */
+  function fenceMidpoint(f) {
+    var p = (f && f.points) || []; if (p.length < 2) return null;
+    var pts = f.closed && p.length >= 3 ? p.concat([p[0]]) : p, half = fenceLength(f) / 2, run = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > 0 && run + l >= half) { var k = (half - run) / l; return { p: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], dir: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }; }
+      run += l;
+    }
+    return { p: p[0], dir: [1, 0] };
+  }
+  function fenceLabel(f) { return 'FENCE ' + (fenceType(f) === 'shared' ? 'SHARED' : 'OWNED') + ' ' + (Math.round(fenceLength(f) / 10) / 100).toFixed(2) + ' m'; }
+  /** fenceSchedule — { shared_m, owned_m, total_m, count, hidden } (metres, 2 decimals). Hidden fences still count. */
+  function fenceSchedule(model, levelId) {
+    var t = { shared: 0, owned: 0 }, n = 0;
+    fenceList(model).forEach(function (f) { if (levelId && f.level_id !== levelId) return; t[fenceType(f)] += fenceLength(f); n++; });
+    var r2 = function (mm) { return Math.round(mm / 10) / 100; };
+    return { shared_m: r2(t.shared), owned_m: r2(t.owned), total_m: r2(t.shared + t.owned), count: n, hidden: fencesHidden(model) };
+  }
+  /* §COUNT-APT (v1.36.0) — ASKED FOR: "Add "Apartment1", "Apartment2", "Apartment3" under "COUNT AS"."
+   * Counts as ▸ Apartment N puts the room in the unit named "Apartment N" (kind 'apartment', made when missing — the
+   * §UNITS model), and the room counts in GLA as usual (a zone or a Garage / Storage / Uncovered pick is cleared).
+   * Any other Counts as pick takes the room out of that apartment; the unit itself stays. */
+  var APARTMENT_COUNTS = [1, 2, 3];
+  function apartmentUnit(model, n) {
+    return unitsOf(model).filter(function (u) { return u.kind === 'apartment' && String(u.name || '').replace(/\s+/g, '').toLowerCase() === 'apartment' + n; })[0] || null;
+  }
+  /** roomApartment — N when the room belongs to the unit "Apartment N" (kind apartment), else 0 */
+  function roomApartment(model, r) {
+    var u = r && r.unit_id && unitById(model, r.unit_id); if (!u || u.kind !== 'apartment') return 0;
+    var m = /^apartment\s*(\d+)$/i.exec(String(u.name || '').trim()); return m ? +m[1] : 0;
+  }
+  /** setRoomApartment — n > 0: into "Apartment n" (made when missing), in GLA; n = 0: out of its Apartment N. Returns the unit. */
+  function setRoomApartment(model, r, n) {
+    if (!r) return null;
+    if (!(n > 0)) { if (roomApartment(model, r)) delete r.unit_id; return null; }
+    var u = apartmentUnit(model, n);
+    if (!u) { u = { id: 'U_APT' + n + '_' + Math.random().toString(36).slice(2, 8), name: 'Apartment ' + n, kind: 'apartment', type: '' }; (model.units || (model.units = [])).push(u); }
+    r.unit_id = u.id;
+    delete r.zone;
+    if (r.area_class === 'garage' || r.area_class === 'uncovered' || r.area_class === 'storage') r.area_class = 'living';
+    return u;
   }
   /* §PDF-CONVERT (v1.27.0) — ASKED FOR: "Create a Feature, for PDF Floorplans, this Feature will scan and
    * convert the PDF floorplan into Sigma-Floorplan elements and scale this correctly to be edited".
@@ -100345,7 +100768,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
     parseMeasurementInput: parseMeasurementInput, makeMeasurement: makeMeasurement,
     // validation + export
     // area schedule (v1.8.0)
-    LIVEABLE_SPACES: LIVEABLE_SPACES, liveableCfg: liveableCfg, setLiveableStandard: setLiveableStandard, liveableStd: liveableStd, liveableFactory: liveableFactory, liveableCat: liveableCat, liveablePct: liveablePct, roomOutOfGla: roomOutOfGla, liveableArea: liveableArea, UNIT_TYPES: UNIT_TYPES, unitSchedule: unitSchedule, unitById: unitById, unitColor: unitColor, unitTypeLabel: unitTypeLabel, areaTagsCfg: areaTagsCfg, areaTotals: areaTotals, detectPlanRaster: detectPlanRaster, pdfScaleText: pdfScaleText, pdfLengthText: pdfLengthText, pdfScaleVote: pdfScaleVote,
+    LIVEABLE_SPACES: LIVEABLE_SPACES, liveableCfg: liveableCfg, setLiveableStandard: setLiveableStandard, liveableStd: liveableStd, liveableFactory: liveableFactory, liveableCat: liveableCat, liveablePct: liveablePct, roomOutOfGla: roomOutOfGla, liveableArea: liveableArea, UNIT_TYPES: UNIT_TYPES, unitSchedule: unitSchedule, unitById: unitById, FENCE_TYPES: FENCE_TYPES, FENCE_STYLE: FENCE_STYLE, fenceType: fenceType, fenceList: fenceList, fencesHidden: fencesHidden, fenceLength: fenceLength, fenceMidpoint: fenceMidpoint, fenceLabel: fenceLabel, fenceSchedule: fenceSchedule, APARTMENT_COUNTS: APARTMENT_COUNTS, apartmentUnit: apartmentUnit, roomApartment: roomApartment, setRoomApartment: setRoomApartment, unitColor: unitColor, unitTypeLabel: unitTypeLabel, areaTagsCfg: areaTagsCfg, areaTotals: areaTotals, detectPlanRaster: detectPlanRaster, pdfScaleText: pdfScaleText, pdfLengthText: pdfLengthText, pdfScaleVote: pdfScaleVote,
     openingCutsFor: openingCutsFor,
     detectJoins: detectJoins, faceRefWalls: faceRefWalls, isCentreRef: isCentreRef, solveWalls: solveWalls, bindRooms: bindRooms, placeRooms: placeRooms, joinKey: joinKey, lineIntersect: pjX,
     AREA_CLASSES: AREA_CLASSES, guessAreaClass: guessAreaClass, roomAreaClass: roomAreaClass, areaSchedule: areaSchedule,
@@ -100908,6 +101331,7 @@ window.SigmaProFloorplanUI = (function () {
     p.appendChild(tb('flooring', '▦', 'Flooring area — tap the corners; not counted in GLA / liveable area'));   // §SURFACES
     p.appendChild(tb('parking', 'P', 'Parking area — tap the corners; not counted in GLA / liveable area'));
     p.appendChild(tb('pool', '≋', 'Pool / Jacuzzi — tap the corners; not counted in GLA / built-up area'));   // v1.33.0
+    p.appendChild(tb('fence', '⫶', 'Fence — tap along the boundary; Enter ends it, C closes it; FENCING SHARED / OWNED'));   // v1.36.0 §FENCES
     p.appendChild(tb('photo', '📷', 'Photo pin — click the plan, then pick or take a photo'));
     p.appendChild(lsep());
     p.appendChild(leftSnapFly());
@@ -100991,7 +101415,7 @@ window.SigmaProFloorplanUI = (function () {
   var MD_ARROW_CUR = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><path d="M2 2 L2 18 L6.5 14 L9.5 20.5 L12.5 19 L9.5 12.8 L15.5 12.8 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>') + '") 2 2, default';
   /* §SURFACES (v1.32.0) — Flooring area / Parking area draw exactly like the Room outline tool (tap the corners,
    * close on the first point, Enter, right-click); the finished area carries zone and is never counted in GLA. */
-  function isPolyRoom(t) { return t === 'room' || t === 'flooring' || t === 'parking' || t === 'pool'; }
+  function isPolyRoom(t) { return t === 'room' || t === 'flooring' || t === 'parking' || t === 'pool' || t === 'fence'; }   // fence (v1.36.0): an OPEN polyline — Enter ends it open, C / first point closes it
   function setTool(t) {
     var wasMd = isMdTool(S.tool), nowMd = isMdTool(t);
     if (nowMd && !wasMd) { S.mdSnapSaved = !!S.snap; S.snap = false; S.mdSnapTouched = false; }
@@ -101015,7 +101439,7 @@ window.SigmaProFloorplanUI = (function () {
   function toolHint(t) {
     if (ipadOn) {   // §IPAD: touch words, no mouse / keyboard
       if (t === 'select') return 'iPad: tap to select · drag a selected wall, corner or door to move it · long-press = menu (Modify, Add door/window, Paste) · double-tap a wall = type its length · 1 finger pans, 2 fingers zoom · 2-finger tap = Undo, 3 = Redo · Multi = add to selection.';
-      if (['wall', 'wall-cont', 'baseline', 'free-wall', 'circle', 'arc', 'area-measure', 'room', 'flooring', 'parking', 'pool'].indexOf(t) !== -1) return 'iPad: tap to place a point · or DRAG — the crosshair rides above your finger with snap — lift to place · 123 = type the length · Done ends · 2 fingers pan/zoom.';
+      if (['wall', 'wall-cont', 'baseline', 'free-wall', 'circle', 'arc', 'area-measure', 'room', 'flooring', 'parking', 'pool', 'fence'].indexOf(t) !== -1) return 'iPad: tap to place a point · or DRAG — the crosshair rides above your finger with snap — lift to place · 123 = type the length · Done ends · 2 fingers pan/zoom.';
     }
     return ({
       circle: 'Circle: tap the centre, then a point on the circle (or type the radius). Draws a round wall in the Free Wall type.',
@@ -101031,6 +101455,7 @@ window.SigmaProFloorplanUI = (function () {
       'room-rect': 'Add room: drag a rectangle. It snaps one wall-thickness from neighbouring rooms, you pick a name, and its walls are built automatically. Then drag walls / corners, or tap a length to type it.',
       flooring: 'Flooring area: tap each corner of the paved / tiled area, then tap the first point, Enter or C to close. After the first corner, type a number for an exact side in meters (e.g. 4.5). It is measured on its own and NOT counted in GLA or liveable area.',
       pool: 'Pool / Jacuzzi: tap each corner of the water area, then tap the first point, Enter or C to close. After the first corner, type a number for an exact side in meters (e.g. 4.5). Name it POOL or JACUZZI. It is measured on its own and NOT counted in GLA or the built-up area.',
+      fence: 'Fence: tap each corner along the boundary. After the first point, type a number for an exact side in meters. Enter / double-tap / right-click ends it open; C or the first point closes it. Shared or Owned on the bar (dashed = shared, solid = owned). A length, never an area.',
       parking: 'Parking area: tap each corner of the parking area, then tap the first point, Enter or C to close. After the first corner, type a number for an exact side in meters (e.g. 4.5). It is measured on its own and NOT counted in GLA or liveable area.',
       room: 'Room: click each corner to draw any shape (L-shaped, etc.). Close by clicking the first point, or Enter / right-click / double-click. Area is computed automatically.',
       'room-auto': 'Auto-Room: click INSIDE a space enclosed by walls — it detects the rectangle, names it, and labels NAME + “W × L m” + area automatically.',
@@ -101123,7 +101548,7 @@ window.SigmaProFloorplanUI = (function () {
         if (pinHit) { openPin(pinHit); return; }                                                   // v1.9.0 photo pin
         var hh = hitDoorHandle(sx, sy);
         if (hh) { applyDoorHandle(hh); return; }                                                  // on-canvas door gizmo
-        if (pickWallAt(sx, sy) || pickOpeningAt(sx, sy) || pickDimLineAt(sx, sy) || pickMeasureAt(sx, sy)) { handleClick(sx, sy, e.shiftKey); }   // click element → select
+        if (pickWallAt(sx, sy) || pickOpeningAt(sx, sy) || pickDimLineAt(sx, sy) || pickFenceAt(sx, sy) || pickMeasureAt(sx, sy)) { handleClick(sx, sy, e.shiftKey); }   // click element → select
         else {   // §BOX-SEL: empty floor — even inside a room — starts a window (L→R) / crossing (R→L) box; a plain click still selects the room
           var roHit = pickRoomAt(sx, sy);
           S.marquee = { x0: sx, y0: sy, x1: sx, y1: sy, add: e.shiftKey || e.ctrlKey, click: roHit ? { sx: sx, sy: sy, shift: e.shiftKey } : null };
@@ -101134,6 +101559,7 @@ window.SigmaProFloorplanUI = (function () {
     });
     canvas.addEventListener('contextmenu', function (e) {
       e.preventDefault();
+      if (S.tool === 'fence' && S.pending.length >= 2) { fenceFinish(S.pending, false); render(); return; }   // §FENCES: right-click ends the fence open
       if (isPolyRoom(S.tool) && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); return; }   // right-click closes the room
       if (S.pending.length && S.lengthBuf) { commitLength(parseFloat(S.lengthBuf)); return; }                            // right-click executes the typed length
       if (S.tool === 'select' && !S.pending.length) {   // §RCLICK (v1.26.0) — v1.29.2: in EVERY layout (Advanced tools hid it: "the right-click menu is gone")
@@ -101145,7 +101571,7 @@ window.SigmaProFloorplanUI = (function () {
       cancelCommand();                                                                                                    // otherwise: clears the current command (same as ESC)
     });
     canvas.addEventListener('dblclick', function (e) { e.preventDefault(); if (S.tool === 'select' && !S.pending.length) { var lrc = canvas.getBoundingClientRect(), lh = mpLabelHit(e.clientX - lrc.left, e.clientY - lrc.top); if (lh && lh.kind === 'rlabel' && labelReset(roomById(lh.id))) return; }   // §LABEL-MOVE
-      if (S.tool === 'select' && !S.pending.length) { var rc = canvas.getBoundingClientRect(), wid = pickWallAt(e.clientX - rc.left, e.clientY - rc.top); if (wid) { openLengthEditor(wid, e.clientX, e.clientY); return; } } if (isPolyRoom(S.tool) && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); return; } if (S.pending.length) { S.pending = []; S.freeRun = null; S.lengthBuf = ''; setStatus('Finished.'); render(); } });
+      if (S.tool === 'select' && !S.pending.length) { var rc = canvas.getBoundingClientRect(), wid = pickWallAt(e.clientX - rc.left, e.clientY - rc.top); if (wid) { openLengthEditor(wid, e.clientX, e.clientY); return; } } if (S.tool === 'fence' && S.pending.length >= 2) { fenceFinish(S.pending, false); render(); return; } if (isPolyRoom(S.tool) && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); return; } if (S.pending.length) { S.pending = []; S.freeRun = null; S.lengthBuf = ''; setStatus('Finished.'); render(); } });
     window.addEventListener('mousemove', function (e) {
       var rect = canvas.getBoundingClientRect();
       var sx = e.clientX - rect.left, sy = e.clientY - rect.top;
@@ -101288,7 +101714,7 @@ window.SigmaProFloorplanUI = (function () {
       var hop = pickOpeningAt(sx, sy);                          // a door / window wins over its wall (same as drag + the hand cursor)
       var hid = hop ? null : pickWallAt(sx, sy);
       if (hid) { S.selClick = s2w(sx, sy); if (shift) { toggleSel('wall', hid); syncSingle(); refreshAll(); } else selectWall(hid); return; }
-      var op = pickOpeningAt(sx, sy) || pickDimLineAt(sx, sy) || mpPickFurn(sx, sy) || pickMeasureAt(sx, sy) || pickRoomAt(sx, sy);
+      var op = pickOpeningAt(sx, sy) || pickDimLineAt(sx, sy) || mpPickFurn(sx, sy) || pickFenceAt(sx, sy) || pickMeasureAt(sx, sy) || pickRoomAt(sx, sy);
       if (op) { if (shift) { toggleSel(op.type, op.id); syncSingle(); refreshAll(); } else { S.selection = [op]; S.selectedId = null; xfExpandGroups(); refreshAll(); } return; }
       if (!shift) { selectNone(); refreshAll(); }
       return;
@@ -101904,6 +102330,7 @@ window.SigmaProFloorplanUI = (function () {
   function bboxOf(pts) { var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; }); return { minx: Math.min.apply(null, xs), maxx: Math.max.apply(null, xs), miny: Math.min.apply(null, ys), maxy: Math.max.apply(null, ys) }; }
   function pointInPoly(p, poly) { var inside = false, n = poly.length; for (var i = 0, j = n - 1; i < n; j = i++) { var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1]; if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) inside = !inside; } return inside; }
   function finishRoomPoly(points) {
+    if (S.tool === 'fence') return fenceFinish(points, true);   // §FENCES: closing a fence (C, first point, typed side landing on the start)
     if (!points || points.length < 3) { setStatus('A room needs at least 3 points.'); return null; }
     var zone = (S.tool === 'flooring' || S.tool === 'parking' || S.tool === 'pool') ? S.tool : '', zd = zone && E.SURFACE_ZONES.filter(function (z) { return z.key === zone; })[0];   // §SURFACES
     /* v1.32.4 — ASKED FOR: "when creating a flooring, show the total Flooring Area. If there are more than 1 flooring,
@@ -102182,7 +102609,7 @@ window.SigmaProFloorplanUI = (function () {
   function addSel(type, id) { if (!isSelected(type, id)) S.selection.push({ type: type, id: id }); }
   function selectNone() { S.selection = []; S.selectedId = null; }
   function syncSingle() { S.selectedId = (S.selection.length === 1 && S.selection[0].type === 'wall') ? S.selection[0].id : null; }
-  function selModelMap() { return { wall: S.model.walls, room: S.model.rooms, door: S.model.doors, window: S.model.windows, dim: S.model.dimensions, dimline: S.model.dim_lines || [], furniture: S.model.furniture || [], measure: S.model.area_measures || [] }; }
+  function selModelMap() { return { wall: S.model.walls, room: S.model.rooms, door: S.model.doors, window: S.model.windows, dim: S.model.dimensions, dimline: S.model.dim_lines || [], furniture: S.model.furniture || [], measure: S.model.area_measures || [], fence: S.model.fences || [] }; }
   function selObjects() {
     var map = selModelMap();
     return S.selection.map(function (s) { var o = (map[s.type] || []).filter(function (x) { return x.id === s.id; })[0]; return o ? { type: s.type, obj: o } : null; }).filter(Boolean);
@@ -103490,6 +103917,7 @@ window.SigmaProFloorplanUI = (function () {
     if (t === 'room-rect' || t === 'room-auto') return mpShapeStrip(host);
     if (t === 'free-wall') return fwStrip(host);
     if (t === 'area-measure') return amStrip(host);
+    if (t === 'fence') return fenceStrip(host);   // §FENCES
     if (['trim', 'extend', 'mextend', 'break', 'offset', 'fillet', 'chamfer', 'align', 'move', 'copy', 'mirror'].indexOf(t) !== -1) return mdStrip(host);
     if (t !== 'door' && t !== 'window') return;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -104330,6 +104758,101 @@ window.SigmaProFloorplanUI = (function () {
     AMe().forEach(function (a) { if (a.pts && a.pts.length >= 3 && pointInPoly(p, a.pts)) { if (!hit || a.area < hit.area) hit = a; } });
     return hit ? { type: 'measure', id: hit.id } : null;
   }
+  /* §FENCES (v1.36.0) — ASKED FOR: "There are two FENCING types, FENCING SHARED, and FENCING OWNED. help create a feature to
+   * define those." and "Allow user to turn Off the Fencing, without removing the Data Sync. Only if the Fences are Deleted,
+   * then it will be removed." The Fence tool draws an open line along a boundary (tap the corners, type a side in meters,
+   * Enter / double-tap / right-click ends it, C or the first point closes it, Esc cancels). model.fences = [{ id, level_id,
+   * points, closed, type: 'shared' | 'owned', status }]; a new fence takes the type used last (first time: owned). Shared =
+   * dashed, owned = solid, each labelled "FENCE SHARED 12.40 m". Hide fences (model.project.fences_hidden) takes them off the
+   * screen and the sheet but they STILL count (E.fenceSchedule / areaSchedule().fencing, the Sync); only Delete removes them. */
+  function AFe() { return E.onLevel(S.model.fences || [], LV()); }
+  function fenceById(id) { return (S.model.fences || []).filter(function (f) { return f.id === id; })[0] || null; }
+  function fenceDefType() {
+    if (!mpCfg.fenceType) { try { mpCfg.fenceType = localStorage.getItem('pfp_fence_type') === 'shared' ? 'shared' : 'owned'; } catch (e) { mpCfg.fenceType = 'owned'; } }
+    return mpCfg.fenceType === 'shared' ? 'shared' : 'owned';
+  }
+  function fenceSetDefType(t) { mpCfg.fenceType = t === 'shared' ? 'shared' : 'owned'; try { localStorage.setItem('pfp_fence_type', mpCfg.fenceType); } catch (e) {} }
+  function fenceTotalsTxt() { var fs = E.fenceSchedule(S.model); return 'FENCING SHARED ' + fs.shared_m.toFixed(2) + ' m · OWNED ' + fs.owned_m.toFixed(2) + ' m' + (fs.hidden ? ' · hidden (still counted)' : ''); }
+  function fenceFinish(points, closed) {
+    var tol = Math.max(15, 6 / (S.view.zoom || 1)), pts = [];
+    (points || []).forEach(function (p) { var l = pts[pts.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > tol) pts.push(rnd(p)); });   // a double-tap puts the last point twice
+    if (closed && pts.length > 3 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= tol) pts.pop();
+    S.pending = [];
+    if (pts.length < 2 || (closed && pts.length < 3)) { setStatus(closed ? 'Fence: tap at least 3 corners, then C closes it.' : 'Fence: tap at least 2 points, then Enter ends it.'); render(); return null; }
+    var f = stampLevel({ id: 'FN_' + nowId(), points: pts, closed: !!closed, type: fenceDefType(), status: 'confirmed' });
+    mutate('fence-add', function () { (S.model.fences || (S.model.fences = [])).push(f); S.selection = [{ type: 'fence', id: f.id }]; S.selectedId = null; });
+    S.fenceLast = f.id; mpStrip(S.tool);
+    setStatus(E.fenceLabel(f) + ' added' + (f.closed ? ' (closed)' : '') + ' — Shared / Owned on the bar switches it · ' + fenceTotalsTxt() + '. Tap the next fence, or Esc.');
+    return f;
+  }
+  function fenceSetType(f, t) {
+    if (!f) return; t = t === 'shared' ? 'shared' : 'owned'; fenceSetDefType(t);
+    if (E.fenceType(f) !== t) mutate('fence-type', function () { f.type = t; });
+    if (S.tool === 'fence') mpStrip('fence');
+    setStatus(E.fenceLabel(f) + ' · ' + fenceTotalsTxt());
+  }
+  function fenceSetHidden(h) {
+    mutate(h ? 'fences-hide' : 'fences-show', function () { S.model.project = S.model.project || {}; S.model.project.fences_hidden = !!h; if (h) S.selection = S.selection.filter(function (q) { return q.type !== 'fence'; }); });
+    if (S.tool === 'fence') mpStrip('fence');
+    setStatus(h ? 'Fences hidden — not drawn on screen or on the print, but still counted (' + fenceTotalsTxt() + '). Delete a fence to take it out.' : 'Fences shown — ' + fenceTotalsTxt() + '.');
+  }
+  function fenceSegs(f) { var p = f.points || [], out = []; for (var i = 1; i < p.length; i++) out.push([p[i - 1], p[i]]); if (f.closed && p.length >= 3) out.push([p[p.length - 1], p[0]]); return out; }
+  function pickFenceAt(sx, sy) {
+    if (E.fencesHidden(S.model)) return null;
+    var best = null, bd = 8;
+    AFe().forEach(function (f) { fenceSegs(f).forEach(function (sg) { var d = distToSeg(sx, sy, w2s(sg[0]), w2s(sg[1])); if (d < bd) { bd = d; best = { type: 'fence', id: f.id }; } }); });
+    return best;
+  }
+  function fenceDraw() {
+    if (E.fencesHidden(S.model)) return;
+    AFe().forEach(function (f) {
+      if (!f.points || f.points.length < 2) return;
+      var st = E.FENCE_STYLE[E.fenceType(f)], sel = isSelected('fence', f.id), pts = f.closed && f.points.length >= 3 ? f.points.concat([f.points[0]]) : f.points;
+      ctx.save();
+      var path = function () { ctx.beginPath(); pts.forEach(function (p, i) { var q = w2s(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); };
+      if (sel) { path(); ctx.strokeStyle = 'rgba(200,146,42,0.55)'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.stroke(); }
+      path(); ctx.strokeStyle = st.color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; if (st.dash) ctx.setLineDash([9, 6]); ctx.stroke(); ctx.setLineDash([]);
+      f.points.forEach(function (p) { var q = w2s(p); ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, 7); ctx.fillStyle = st.color; ctx.fill(); });   // posts
+      var mid = E.fenceMidpoint(f);
+      if (mid) {
+        var m = w2s(mid.p), ang = Math.atan2(-mid.dir[1], mid.dir[0]); if (ang > Math.PI / 2 + 1e-3 || ang < -Math.PI / 2 - 1e-3) ang += Math.PI;
+        var txt = E.fenceLabel(f); ctx.translate(m[0], m[1]); ctx.rotate(ang); ctx.translate(0, -11);
+        ctx.font = '700 10.5px Inter,-apple-system,sans-serif'; var tw = ctx.measureText(txt).width + 10;
+        ctx.fillStyle = sel ? '#c8922a' : 'rgba(255,255,255,0.92)'; ctx.fillRect(-tw / 2, -8, tw, 16); ctx.lineWidth = 1; ctx.strokeStyle = st.color; ctx.strokeRect(-tw / 2, -8, tw, 16);
+        ctx.fillStyle = sel ? '#fff' : st.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0.5);
+      }
+      ctx.restore();
+    });
+  }
+  function fenceStrip(host) {
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    var bar = document.createElement('div'); bar.className = 'pfp-mpstrip'; bar.dataset.fenceStrip = '1';
+    bar.style.cssText = 'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;width:max-content;max-width:calc(100% - 24px);background:#fff;border:1px solid #e4ddd0;border-radius:14px;padding:6px;box-shadow:0 8px 22px rgba(0,0,0,.14);';
+    var cur = fenceDefType(), hid = E.fencesHidden(S.model);
+    function SB(key, icon, lab, hint, on, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.fence = key;
+      b.style.cssText = 'min-width:74px;padding:6px 8px;border-radius:10px;cursor:pointer;line-height:1.25;font:600 12px Inter,-apple-system,sans-serif;border:2px solid ' + (on ? '#c8922a' : 'transparent') + ';background:' + (on ? '#fbf3e3' : '#f6f3ee') + ';color:#16130f;';
+      b.innerHTML = '<span style="font-size:18px;display:block;">' + icon + '</span>' + lab + '<br><small style="opacity:.6;">' + hint + '</small>';
+      ['pointerdown', 'mousedown', 'touchstart', 'pointermove', 'mousemove'].forEach(function (ev) { b.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+      b.onclick = function (e) { e.stopPropagation(); fn(); }; bar.appendChild(b);
+    }
+    var pick = function (t) {   // the type of the NEXT fence — and of the one just drawn, while it is still selected
+      var last = S.fenceLast && isSelected('fence', S.fenceLast) ? fenceById(S.fenceLast) : null;
+      if (last) fenceSetType(last, t); else { fenceSetDefType(t); mpStrip('fence'); setStatus('Fence: next fence is ' + (t === 'shared' ? 'FENCING SHARED (dashed)' : 'FENCING OWNED (solid)') + '.'); }
+      render();
+    };
+    SB('shared', '┄', 'Shared', 'FENCING SHARED', cur === 'shared', function () { pick('shared'); });
+    SB('owned', '━', 'Owned', 'FENCING OWNED', cur === 'owned', function () { pick('owned'); });
+    SB('len', '📏', 'Type length', 'or type a number', false, function () { fwMeasure(''); });
+    SB('close', '⟲', 'Close', 'C · to the start', false, function () { if (S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); } else setStatus('Fence: tap at least 3 corners, then Close.'); });
+    SB('done', '✓', 'Finish', 'Enter · open end', false, function () { if (S.pending.length >= 2) { fenceFinish(S.pending, false); render(); } else setStatus('Fence: tap at least 2 points first.'); });
+    SB('hide', hid ? '👁' : '🙈', hid ? 'Show fences' : 'Hide fences', 'still counted', hid, function () { fenceSetHidden(!E.fencesHidden(S.model)); });
+    var fs = E.fenceSchedule(S.model), t = document.createElement('div'); t.dataset.fenceTot = '1';
+    t.style.cssText = 'align-self:center;padding:0 8px;font:600 11.5px Inter,sans-serif;color:#16130f;line-height:1.35;white-space:nowrap;';
+    t.innerHTML = '<span style="color:' + E.FENCE_STYLE.shared.color + '">SHARED <b>' + fs.shared_m.toFixed(2) + ' m</b></span><br><span style="color:' + E.FENCE_STYLE.owned.color + '">OWNED <b>' + fs.owned_m.toFixed(2) + ' m</b></span>';
+    bar.appendChild(t);
+    host.appendChild(bar);
+  }
   function amDraw() {
     var list = AMe(); if (!list.length && !(S.tool === 'area-measure' && S.pending.length)) return;
     ctx.save();
@@ -104724,6 +105247,8 @@ window.SigmaProFloorplanUI = (function () {
       B('amrename', '✎', 'Rename') + B('amroom', '⬚', 'Make room') + B('del', '🗑', 'Delete');
     if (it.type === 'furniture') return '<div class="pfp-ctx-t"><b>' + mpEsc(o.name || o.kind) + '</b><small>' + ((+o.w || 0) / 1000).toFixed(2) + ' × ' + ((+o.d || 0) / 1000).toFixed(2) + ' m</small></div>' +
       (isStair(o) ? B('stair', '🪜', 'Stairs') : '') + B('frot', '⟳', 'Rotate') + B('fdup', '⧉', 'Duplicate') + B('fsize', '↔', 'Size') + B('fill', '🎨', 'Fill') + B('del', '🗑', 'Delete');
+    if (it.type === 'fence') { var fty = E.fenceType(o); return '<div class="pfp-ctx-t"><b>' + (fty === 'shared' ? 'FENCE SHARED' : 'FENCE OWNED') + '</b><small>' + (E.fenceLength(o) / 1000).toFixed(2) + ' m · ' + (o.closed ? 'closed' : 'open') + ' · ' + o.points.length + ' points</small></div>' +   // §FENCES
+      B('fshared', '┄', 'Shared').replace('<button', '<button' + (fty === 'shared' ? ' data-on="1" style="outline:2px solid #c8922a;background:#fbf3e3;"' : '')) + B('fowned', '━', 'Owned').replace('<button', '<button' + (fty === 'owned' ? ' data-on="1" style="outline:2px solid #c8922a;background:#fbf3e3;"' : '')) + B('fhide', '🙈', 'Hide fences') + B('del', '🗑', 'Delete'); }
     return B('del', '🗑', 'Delete') + B('props', '⋯', 'More');
   }
   function mpCtxAction(act, btnEl) {
@@ -104739,6 +105264,7 @@ window.SigmaProFloorplanUI = (function () {
     if (act === 'labels') { lblPanel(); return; }                                          // §LABELS
     if (its.some(function (x) { return isLocked(x.obj); }) && act !== 'details') { setStatus('🔒 Locked — unlock it first.'); return; }
     if (it.type === 'room') { mpRoomAction(act, o); return; }
+    if (it.type === 'fence') { if (act === 'fshared' || act === 'fowned') fenceSetType(o, act === 'fshared' ? 'shared' : 'owned'); else if (act === 'fhide') fenceSetHidden(true); return; }   // §FENCES
     if (act === 'amrename') { mpAsk('Name', o.name || '', cx, cy, function (v) { v = String(v || '').trim(); if (!v) return false; mutate('rename-measure', function () { o.name = v; }); setStatus('Renamed to ' + v + '.'); }); return; }
     if (act === 'amroom') {
       var pts = o.pts.map(function (p) { return p.slice(); }), nm = /^area \d+$/i.test(o.name || '') ? null : o.name;
@@ -105892,10 +106418,12 @@ window.SigmaProFloorplanUI = (function () {
         (function () {   // v1.35.0: NOT IN GLA - every non-liveable room and Flooring / Parking / Pool area, with its m2
           var ZN = { flooring: 'FLOORING', parking: 'PARKING', pool: 'POOL / JACUZZI' }, all = outRows.slice();
           (S.model.rooms || []).forEach(function (r) { var z = E.roomZone(r); if (z && r.boundary_status === 'closed' && r.area > 0) all.push({ name: r.name || ZN[z], kind: ZN[z] || z.toUpperCase(), m2: Math.round(r.area / 1e4) / 100 }); });
-          if (!all.length) return '';
+          var fsch = E.fenceSchedule(S.model);   // v1.36.0 §FENCES: lengths, not m² — listed even when the fences are hidden, never in the total
+          if (!all.length && !fsch.count) return '';
           var tot = all.reduce(function (a, x) { return a + x.m2; }, 0);
-          return '<div data-sv-out style="border-top:1px solid #3a332a;"><div style="display:flex;justify-content:space-between;padding:8px 12px 3px;color:#8a7f70;font-size:10px;letter-spacing:.08em;"><b style="color:#c9bda9;">NOT IN GLA</b><span>' + all.length + '</span></div>' +
-            all.map(function (x) { return '<div data-sv-outrow style="display:grid;grid-template-columns:1fr 96px 52px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.name) + '</span><span style="font-size:10px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.kind) + '</span><span style="text-align:right;">' + x.m2.toFixed(2) + '</span></div>'; }).join('') +
+          var fenceRows = fsch.count ? [['shared', 'FENCING SHARED', fsch.shared_m], ['owned', 'FENCING OWNED', fsch.owned_m]].map(function (x) { return '<div data-sv-outrow data-sv-fence="' + x[0] + '" style="display:grid;grid-template-columns:1fr 96px 60px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + E.FENCE_STYLE[x[0]].color.replace('#b0571c', '#e08a4f').replace('#2f6b3a', '#7fbf8a') + ';">' + x[1] + '</span><span style="font-size:10px;letter-spacing:.04em;">LENGTH' + (fsch.hidden ? ' · HIDDEN' : '') + '</span><span style="text-align:right;white-space:nowrap;">' + x[2].toFixed(2) + ' m</span></div>'; }).join('') : '';
+          return '<div data-sv-out style="border-top:1px solid #3a332a;"><div style="display:flex;justify-content:space-between;padding:8px 12px 3px;color:#8a7f70;font-size:10px;letter-spacing:.08em;"><b style="color:#c9bda9;">NOT IN GLA</b><span>' + (all.length + (fsch.count ? 2 : 0)) + '</span></div>' +
+            all.map(function (x) { return '<div data-sv-outrow style="display:grid;grid-template-columns:1fr 96px 52px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.name) + '</span><span style="font-size:10px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.kind) + '</span><span style="text-align:right;">' + x.m2.toFixed(2) + '</span></div>'; }).join('') + fenceRows +
             '<div data-sv-surf style="display:flex;justify-content:space-between;padding:6px 12px 10px;color:#8a7f70;font-size:10.5px;letter-spacing:.04em;"><span>TOTAL NOT IN GLA</span><b style="color:#c9bda9;">' + tot.toFixed(2) + ' m²</b></div></div>';
         })());   // §SURFACES
     }, 300);
@@ -106814,6 +107342,7 @@ window.SigmaProFloorplanUI = (function () {
     B('▦', 'Flooring', function () { setTool('flooring'); }, 'flooring').title = 'Flooring area — tap its corners, then the first point. Not counted in GLA or liveable area.';
     B('🅿', 'Parking', function () { setTool('parking'); }, 'parking').title = 'Parking area — tap its corners, then the first point. Not counted in GLA or liveable area.';
     B('🏊', 'Pool', function () { setTool('pool'); }, 'pool').title = 'Pool / Jacuzzi — tap its corners, then the first point. Not counted in GLA or the built-up area.';   // v1.33.0
+    B('⫶', 'Fence', function () { setTool('fence'); }, 'fence').title = 'Fence — tap along the boundary; Enter ends it, C closes it. FENCING SHARED (dashed) or OWNED (solid). A length, never in GLA.';   // v1.36.0 §FENCES
     B('✎', 'Free Wall', function () { setTool('free-wall'); }, 'free-wall');
     B('◯', 'Circle', function () { setTool('circle'); }, 'circle');   // §CIRCLE-ARC
     B('◠', 'Arc', function () { setTool('arc'); }, 'arc');
@@ -107207,7 +107736,8 @@ window.SigmaProFloorplanUI = (function () {
       '<label style="grid-column:1/3">Name<input id="pfp-rd-name" style="' + inS + '" value="' + mpEsc(r.name) + '"></label>' +
       '<label style="grid-column:1/3">Counts as<select id="pfp-rd-zone" style="' + inS + '"><option value="">Room — counted by Settings ▸ Liveable area</option>' +
       [['garage', 'Garage / carport'], ['storage', 'Storage'], ['uncovered', 'Uncovered outdoor']].map(function (c) { return '<option value="cls:' + c[0] + '"' + (!E.roomZone(r) && E.roomOutOfGla(r) && r.area_class === c[0] ? ' selected' : '') + '>' + c[1] + ' — NOT in GLA / liveable area</option>'; }).join('') +   // §CLASS-GLA (v1.34.2)
-      E.SURFACE_ZONES.map(function (z) { return '<option value="' + z.key + '"' + (E.roomZone(r) === z.key ? ' selected' : '') + '>' + z.label + ' — NOT in GLA / liveable area</option>'; }).join('') + '</select></label>' +   // §SURFACES
+      E.SURFACE_ZONES.map(function (z) { return '<option value="' + z.key + '"' + (E.roomZone(r) === z.key ? ' selected' : '') + '>' + z.label + ' — NOT in GLA / liveable area</option>'; }).join('') +   // §SURFACES
+      E.APARTMENT_COUNTS.map(function (n) { return '<option value="apt:' + n + '"' + (!E.roomZone(r) && E.roomApartment(S.model, r) === n ? ' selected' : '') + '>Apartment ' + n + ' — in GLA</option>'; }).join('') + '</select></label>' +   // §COUNT-APT (v1.36.0)
       '<label>Type<select id="pfp-rd-type" style="' + inS + '"><option value="">Auto (' + auto.label + ')</option>' + E.ROOM_TYPES.map(function (t) { return '<option value="' + t.key + '"' + (r.room_type === t.key ? ' selected' : '') + '>' + t.label + '</option>'; }).join('') + '</select></label>' +
       '<label>Floor<select id="pfp-rd-floor" style="' + inS + '"><option value="">—</option>' + E.FLOOR_TYPES.map(function (f) { return '<option' + (r.floor_type === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></label>' +
       '<label>Ceiling height<input id="pfp-rd-h" inputmode="decimal" style="' + inS + '" value="' + ((+r.ceiling_height || 2600) / 1000).toFixed(2) + ' m"></label>' +
@@ -107230,12 +107760,16 @@ window.SigmaProFloorplanUI = (function () {
     ['pfp-rd-type', 'pfp-rd-floor'].forEach(function (id) { $(id).onchange = paint; });
     function save() {
       var d = draft(); if (!d.ceiling_height) { $('pfp-rd-h').focus(); return; }
-      var zv = $('pfp-rd-zone') ? $('pfp-rd-zone').value : zv0, zz = zv.indexOf('cls:') === 0 ? '' : zv, zc = zv.indexOf('cls:') === 0 ? zv.slice(4) : '';
+      var zv = $('pfp-rd-zone') ? $('pfp-rd-zone').value : zv0, za = zv.indexOf('apt:') === 0 ? +zv.slice(4) : 0, zz = zv.indexOf('cls:') === 0 || za ? '' : zv, zc = zv.indexOf('cls:') === 0 ? zv.slice(4) : '';   // §COUNT-APT: apt:N
       mutate('room-details', function () {
         if (zz) r.zone = zz; else delete r.zone;
         if (zv !== zv0) {   // §CLASS-GLA (v1.34.2): only a changed pick touches the class
-          if (zc) { r.area_class = zc; delete r.liveable_cat; }
-          else if (!zz && E.roomOutOfGla(r)) delete r.area_class;   // back to "Room": counted by Settings ▸ Liveable area again
+          if (za) E.setRoomApartment(S.model, r, za);   // §COUNT-APT (v1.36.0): into "Apartment N", in GLA
+          else {
+            E.setRoomApartment(S.model, r, 0);          // any other pick: out of its Apartment N (the unit stays)
+            if (zc) { r.area_class = zc; delete r.liveable_cat; }
+            else if (!zz && E.roomOutOfGla(r)) delete r.area_class;   // back to "Room": counted by Settings ▸ Liveable area again
+          }
         }
         r.name = uniqueRoomName(d.name, r.id); r.ceiling_height = d.ceiling_height; if (d.room_type) r.room_type = d.room_type; else delete r.room_type; if (d.floor_type) r.floor_type = d.floor_type; else delete r.floor_type; });
       pop.remove(); setStatus('Room details saved.');
@@ -107473,7 +108007,8 @@ window.SigmaProFloorplanUI = (function () {
     if (!drawing && (e.key === 'Delete' || e.key === 'Backspace') && S.selection.length) { e.preventDefault(); deleteSelection(); return; }
     if (e.key === 'Enter') {
       if (xfIsTool(S.tool) && S.xf && S.xf.phase === 'pick') { xfNext(); return; }
-      if (isPolyRoom(S.tool) && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); }
+      if (S.tool === 'fence') { if (S.pending.length >= 2) { fenceFinish(S.pending, false); render(); } else setStatus('Fence: tap at least 2 points, then Enter ends it.'); }   // §FENCES: Enter = open end
+      else if (isPolyRoom(S.tool) && S.pending.length >= 3) { finishRoomPoly(S.pending); S.pending = []; render(); }
       else if (S.tool === 'area-measure') { if (S.pending.length >= 3) amFinish(); }
       else if (drawing && S.lengthBuf) commitLength(parseFloat(S.lengthBuf));
       else if (S.tool === 'wall-cont') { S.pending = []; S.lengthBuf = ''; setStatus('Finished wall run.'); render(); }
@@ -108041,6 +108576,7 @@ window.SigmaProFloorplanUI = (function () {
     drawDoorsWindows();
     drawRooms();
     mpDrawFurniture();
+    fenceDraw();                                     // §FENCES
     drawPins();
     drawCandidates();
     drawBaseline();
@@ -108645,15 +109181,17 @@ window.SigmaProFloorplanUI = (function () {
     if (!S.pending.length) return;
     if (isPolyRoom(S.tool)) {                          // multi-point polygon preview
       ctx.save(); ctx.strokeStyle = '#1a7d3a'; ctx.fillStyle = 'rgba(26,125,58,0.08)'; ctx.lineWidth = 1.5;
+      var fen = S.tool === 'fence'; if (fen) { var fst = E.FENCE_STYLE[fenceDefType()]; ctx.strokeStyle = fst.color; ctx.lineWidth = 2.5; if (fst.dash) ctx.setLineDash([9, 6]); }   // §FENCES: an open line, no fill
       var live = resolvePoint(S.mouse.x, S.mouse.y), pf = S.pending[S.pending.length - 1];
       if (S.fwDir) { var pj = Math.max(0, (live[0] - pf[0]) * S.fwDir[0] + (live[1] - pf[1]) * S.fwDir[1]); live = add(pf, mul(S.fwDir, S.fwLen > 0 ? S.fwLen : pj)); }   // v1.32.3: the length popup is open
       ctx.beginPath();
       S.pending.forEach(function (p, i) { var s = w2s(p); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); });
       var l = w2s(live); ctx.lineTo(l[0], l[1]);
-      if (S.pending.length >= 2) ctx.fill();
-      ctx.stroke();
+      if (S.pending.length >= 2 && !fen) ctx.fill();
+      ctx.stroke(); ctx.setLineDash([]);
       S.pending.forEach(function (p, i) { var s = w2s(p); dot(s[0], s[1], i === 0 ? 5 : 3, i === 0 ? '#c8922a' : '#1a7d3a'); });
-      if (S.pending.length >= 3) { var f = w2s(S.pending[0]); label(f[0] + 8, f[1] - 8, 'click to close · Enter/right-click', '#1a7d3a', true); }
+      if (fen && S.pending.length >= 2) { var f0 = w2s(S.pending[0]); label(f0[0] + 8, f0[1] - 8, (S.pending.length >= 3 ? 'click / C to close · ' : '') + 'Enter = end here', ctx.strokeStyle, true); }
+      else if (S.pending.length >= 3) { var f = w2s(S.pending[0]); label(f[0] + 8, f[1] - 8, 'click to close · Enter/right-click', '#1a7d3a', true); }
       var sl = Math.hypot(live[0] - pf[0], live[1] - pf[1]);
       if (sl > 1) { var lp = w2s(live); label(lp[0] + 10, lp[1] + 18, fmtLen(sl) + (S.fwDir ? '' : '  ·  type a length'), '#1a7d3a', true); }   // v1.32.3
       ctx.restore(); return;
@@ -108882,6 +109420,7 @@ window.SigmaProFloorplanUI = (function () {
     if (S.selection.length > 1) { renderMultiInspector(); return; }
     if (S.selection.length === 1 && (S.selection[0].type === 'door' || S.selection[0].type === 'window')) { renderOpeningInspector(S.selection[0]); return; }
     if (S.selection.length === 1 && S.selection[0].type === 'room') { renderRoomInspector(S.selection[0]); return; }
+    if (S.selection.length === 1 && S.selection[0].type === 'fence') { renderFenceInspector(S.selection[0]); return; }   // §FENCES
     var w = selected();
     if (!w) {
       inspectorEl.innerHTML = '<div class="pfp-empty">' +
@@ -109002,6 +109541,23 @@ window.SigmaProFloorplanUI = (function () {
     Array.prototype.forEach.call(inspectorEl.querySelectorAll('[data-st]'), function (b) { b.onclick = function () { mutate('status', function () { o.status = b.dataset.st; }); }; });
   }
 
+  /* §FENCES (v1.36.0) — fence inspector: type (Shared / Owned), length, hide all fences, delete */
+  function renderFenceInspector(ref) {
+    var f = fenceById(ref.id);
+    if (!f) { inspectorEl.innerHTML = '<div class="pfp-empty">Fence not found.</div>'; return; }
+    var fs = E.fenceSchedule(S.model);
+    inspectorEl.innerHTML =
+      '<div class="pfp-kv"><span>Fence</span><b>' + esc(E.fenceLabel(f)) + '</b></div>' +
+      field('Type', '<select id="pfp-ftype">' + E.FENCE_TYPES.map(function (t) { return '<option value="' + t.key + '"' + (E.fenceType(f) === t.key ? ' selected' : '') + '>' + t.label + '</option>'; }).join('') + '</select>') +
+      '<div class="pfp-kv"><span>Length</span><b>' + (E.fenceLength(f) / 1000).toFixed(2) + ' m</b></div>' +
+      '<div class="pfp-kv"><span>Shape</span><b>' + (f.closed ? 'closed' : 'open') + ' · ' + f.points.length + ' points</b></div>' +
+      '<div class="pfp-kv"><span>All fences</span><b>shared ' + fs.shared_m.toFixed(2) + ' m · owned ' + fs.owned_m.toFixed(2) + ' m</b></div>' +
+      '<label class="pfp-chk"><input type="checkbox" id="pfp-fhide"' + (E.fencesHidden(S.model) ? ' checked' : '') + '> Hide fences (still counted)</label>' +
+      '<button class="pfp-del" id="pfp-delf">Delete fence</button>';
+    byid('pfp-ftype').onchange = function (e) { fenceSetType(f, e.target.value); };
+    byid('pfp-fhide').onchange = function (e) { fenceSetHidden(e.target.checked); };
+    byid('pfp-delf').onclick = function () { mutate('delete-fence', function () { S.model.fences = (S.model.fences || []).filter(function (x) { return x !== f; }); selectNone(); }); setStatus('Fence deleted — ' + fenceTotalsTxt() + '.'); };
+  }
   /* room inspector — name, L/R dimensions, area */
   function renderRoomInspector(ref) {
     var r = S.model.rooms.filter(function (x) { return x.id === ref.id; })[0];
@@ -109018,8 +109574,9 @@ window.SigmaProFloorplanUI = (function () {
         // v1.8.0 — what this area counts as in the appraisal (GLA / covered / garage / …)
         field('Area type', '<select id="pfp-rzone"><option value="">Room</option>' + E.SURFACE_ZONES.map(function (z) { return '<option value="' + z.key + '"' + (E.roomZone(r) === z.key ? ' selected' : '') + '>' + z.label + ' (not in GLA)</option>'; }).join('') + '</select>') +   // §SURFACES
         field('Counts as', '<select id="pfp-rcls">' + E.AREA_CLASSES.map(function (c) {
-          return '<option value="' + c.id + '"' + (E.roomZone(r) !== 'pool' && E.roomAreaClass(r) === c.id ? ' selected' : '') + '>' + c.label + '</option>';
-        }).join('') + '<option value="zone:pool"' + (E.roomZone(r) === 'pool' ? ' selected' : '') + '>Pool / Jacuzzi — NOT in GLA</option>' + '</select>' + (r.area_class ? '' : '<div class="pfp-hint" style="font-size:11px;opacity:.7;margin-top:3px;">guessed from the name — pick to fix it</div>')) +
+          return '<option value="' + c.id + '"' + (E.roomZone(r) !== 'pool' && !E.roomApartment(S.model, r) && E.roomAreaClass(r) === c.id ? ' selected' : '') + '>' + c.label + '</option>';
+        }).join('') + '<option value="zone:pool"' + (E.roomZone(r) === 'pool' ? ' selected' : '') + '>Pool / Jacuzzi — NOT in GLA</option>' +
+        E.APARTMENT_COUNTS.map(function (n) { return '<option value="apt:' + n + '"' + (E.roomZone(r) !== 'pool' && E.roomApartment(S.model, r) === n ? ' selected' : '') + '>Apartment ' + n + '</option>'; }).join('') + '</select>' + (r.area_class ? '' : '<div class="pfp-hint" style="font-size:11px;opacity:.7;margin-top:3px;">guessed from the name — pick to fix it</div>')) +
         field('Liveable as', '<select id="pfp-rliv">' + (E.roomOutOfGla(r) ? '<option value="" selected>Not in GLA — Counts as ' + esc(r.area_class === 'garage' ? 'Garage / carport' : r.area_class === 'storage' ? 'Storage' : 'Uncovered outdoor') + ' · 0%</option>' : '') + E.LIVEABLE_SPACES.map(function (sp) {   // §CLASS-GLA
           return '<option value="' + sp.key + '"' + (!E.roomOutOfGla(r) && E.liveableCat(r).key === sp.key ? ' selected' : '') + '>' + sp.label + ' · ' + E.liveableCfg(S.model)[sp.key] + '%</option>';
         }).join('') + '</select>') +
@@ -109034,8 +109591,11 @@ window.SigmaProFloorplanUI = (function () {
       var v = e.target.value;
       // v1.34.3 — ASKED FOR: "under COUNT AS: Add Pool & Jacuzzi". Pool / Jacuzzi = the pool surface zone (not in GLA,
       // built-up or liveable area; water fill), the same as drawing it with the Pool tool.
-      if (v === 'zone:pool') { mutate('room-zone', function () { r.zone = 'pool'; }); return; }
-      mutate('room-area-class', function () { if (r.zone === 'pool') delete r.zone; r.area_class = v; if (v === 'garage' || v === 'uncovered' || v === 'storage') delete r.liveable_cat; });
+      // v1.36.0 §COUNT-APT — ASKED FOR: "Add "Apartment1", "Apartment2", "Apartment3" under "COUNT AS"." The room goes into the
+      // unit "Apartment N" (made when missing) and counts in GLA; any other pick takes it out of that apartment (the unit stays).
+      if (v.indexOf('apt:') === 0) { var an = +v.slice(4); mutate('room-apartment', function () { E.setRoomApartment(S.model, r, an); }); setStatus('"' + r.name + '" counts as Apartment ' + an + ' (in GLA).'); return; }
+      if (v === 'zone:pool') { mutate('room-zone', function () { r.zone = 'pool'; E.setRoomApartment(S.model, r, 0); }); return; }
+      mutate('room-area-class', function () { if (r.zone === 'pool') delete r.zone; E.setRoomApartment(S.model, r, 0); r.area_class = v; if (v === 'garage' || v === 'uncovered' || v === 'storage') delete r.liveable_cat; });
     };
     if (byid('pfp-rzone')) byid('pfp-rzone').onchange = function (e) { var v = e.target.value; mutate('room-zone', function () { if (v) r.zone = v; else delete r.zone; }); };   // §SURFACES
     if (rectEdit) {
@@ -110572,7 +111132,7 @@ window.SigmaProFloorplanUI = (function () {
   /* §RCLICK + §SIMILAR (v1.26.0) — right-click an object for its menu; "Select Similar" selects every object of
    * the same kind on this floor that matches it: walls by wall type + thickness, doors by type + width, windows
    * by width + height, objects (columns, furniture) by kind + size, rooms by name. */
-  function mpHitAny(sx, sy) { var wid = pickWallAt(sx, sy); return pickOpeningAt(sx, sy) || mpPickFurn(sx, sy) || (wid ? { type: 'wall', id: wid } : null) || pickRoomAt(sx, sy); }
+  function mpHitAny(sx, sy) { var wid = pickWallAt(sx, sy); return pickOpeningAt(sx, sy) || mpPickFurn(sx, sy) || (wid ? { type: 'wall', id: wid } : null) || pickFenceAt(sx, sy) || pickRoomAt(sx, sy); }
   function mpObjOf(q) {
     var L = q.type === 'wall' ? S.model.walls : q.type === 'door' ? S.model.doors : q.type === 'window' ? S.model.windows : q.type === 'furniture' ? (S.model.furniture || []) : q.type === 'room' ? S.model.rooms : [];
     return (L || []).filter(function (o) { return o.id === q.id; })[0] || null;
@@ -110848,13 +111408,13 @@ window.SigmaProFloorplanUI = (function () {
     var addWall = (function () { if (!atW) return null; var q = w2s(atW); return pickWallAt(q[0], q[1]) || null; })();
     var ah = document.createElement('div'); ah.style.cssText = 'padding:6px 8px 2px;font:700 9.5px Inter,sans-serif;letter-spacing:.08em;opacity:.5;'; ah.textContent = 'ADD' + (addWall ? ' ON THIS WALL' : ''); m.appendChild(ah);
     var ag = document.createElement('div'); ag.className = 'pfp-rcm-add'; ag.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:2px;';
-    [['door', '🚪', 'Door'], ['window', '⊞', 'Window'], ['opening', '▯', 'Opening'], ['object', '🛋', 'Object'], ['flooring', '▦', 'Flooring'], ['parking', '🅿', 'Parking'], ['pool', '🏊', 'Pool']].forEach(function (t) {
+    [['door', '🚪', 'Door'], ['window', '⊞', 'Window'], ['opening', '▯', 'Opening'], ['object', '🛋', 'Object'], ['flooring', '▦', 'Flooring'], ['parking', '🅿', 'Parking'], ['pool', '🏊', 'Pool'], ['fence', '⫶', 'Fence']].forEach(function (t) {
       var b = document.createElement('button'); b.type = 'button'; b.dataset.rcma = t[0];
-      b.title = (t[0] === 'flooring' || t[0] === 'parking' || t[0] === 'pool') ? 'Draw a ' + t[2].toLowerCase() + ' area — tap its corners; not counted in GLA' : t[0] === 'object' ? 'Add an object here' : addWall ? 'Add a ' + t[2].toLowerCase() + ' on this wall, here' : 'Add a ' + t[2].toLowerCase() + ' — then tap a wall';
+      b.title = t[0] === 'fence' ? 'Draw a fence — tap along the boundary; Shared or Owned' : (t[0] === 'flooring' || t[0] === 'parking' || t[0] === 'pool') ? 'Draw a ' + t[2].toLowerCase() + ' area — tap its corners; not counted in GLA' : t[0] === 'object' ? 'Add an object here' : addWall ? 'Add a ' + t[2].toLowerCase() + ' on this wall, here' : 'Add a ' + t[2].toLowerCase() + ' — then tap a wall';
       b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border:0;border-radius:8px;background:transparent;cursor:pointer;font:600 11px Inter,sans-serif;color:inherit;';
       b.innerHTML = '<span style="font-size:15px;line-height:17px;">' + t[1] + '</span>' + t[2];
       b.onmouseenter = function () { b.style.background = '#f6f0e4'; }; b.onmouseleave = function () { b.style.background = 'transparent'; };
-      b.onclick = function (e) { e.stopPropagation(); m.remove(); if (t[0] === 'flooring' || t[0] === 'parking' || t[0] === 'pool') { setTool(t[0]); return; } rcAdd(t[0], addWall, atW); };
+      b.onclick = function (e) { e.stopPropagation(); m.remove(); if (t[0] === 'flooring' || t[0] === 'parking' || t[0] === 'pool' || t[0] === 'fence') { setTool(t[0]); return; } rcAdd(t[0], addWall, atW); };
       ag.appendChild(b);
     });
     m.appendChild(ag);
@@ -111212,7 +111772,7 @@ window.SigmaProFloorplanUI = (function () {
     var drawing = ipadDrawing(), busy = ipadBusy(), n = S.selection.length, sel = S.tool === 'select';
     var show = {
       done: drawing || !!(S.xf && S.xf.phase === 'pick' && n),
-      close: S.tool === 'free-wall' && !!S.freeRun && S.freeRun.pts.length >= 3,
+      close: (S.tool === 'free-wall' && !!S.freeRun && S.freeRun.pts.length >= 3) || (S.tool === 'fence' && S.pending.length >= 3),
       len: drawing && ['wall', 'wall-cont', 'baseline', 'free-wall'].indexOf(S.tool) !== -1,
       cancel: busy || !sel,
       menu: sel && !busy, multi: sel && !busy, del: sel && n > 0 && !busy,
@@ -112044,6 +112604,7 @@ function pfpInit(){
       st.rev = rec.rev; st.conflict = null; st.lastError = null;
       st.lastSavedAt = rec.saved_at;
       st.summary[oid] = summarize(rec);
+      fpSyncNoteSaved(oid, rec.rev, rec.saved_at, model);   // §FP-SYNC: Project Data / Valuation sync buttons re-check
       if (st.seq === seqAtStart) st.dirty = false;   // an edit made during the save keeps it dirty
       if (rec.rev % 5 === 0) pruneRevs(oid);         // keep the last KEEP_REVS as history
       return true;
@@ -112393,6 +112954,87 @@ function pfpInit(){
     try { _editDirty = true; if (typeof _editLocalSave === 'function') _editLocalSave(); } catch (e) {}
     toast(n ? '✓ Building Info filled from the floor plan — press Save to keep it' : '⚠ Nothing to fill', !n);
   }
+
+  /* ---------------------------------------------------------------- §FP-SYNC (Sigma v2.879)
+   * ASKED FOR: "Add a connection link to the PROJECT DATA -> PARCEL INFO & BUILDING INFO -> where the Data from the
+   * SIGMA FLOORPLAN would populate the info of these SECTIONS, and then by a click of a SYNC Button … would Sync the
+   * data to the PROJECT DATA section and from the Valuation, the user could Sync the data into the Valuation page".
+   * This half is the floor plan side only: what the SAVED plan of a job says, as plain numbers. The Project Data /
+   * Valuation strips, buttons and fingerprints live in Sigma (§FP-SYNC in index.html).
+   *
+   *   fpSyncValues(model) → { gla, liveable, gross, beds, baths, garage, covered, storage, uncovered, flooring, parking,
+   *                           pool, jacuzzi, fenceShared, fenceOwned, fenceCount, fencesHidden, units: [...],
+   *                           backyard, roofTop, roofTerrace, staircase, src: { field: [room names] } }
+   *   fpSyncRead(oid, fresh) → Promise<{ has, rev, saved_at, v }> (cached per job; refreshed on every plan save)
+   *   'sigma:fp-saved' window event { oid, rev } after every successful plan save.
+   *
+   * FENCES (engine contract E.fenceSchedule(model) → { shared_m, owned_m, total_m, count, hidden }): metres of fence
+   * line, shared or owned. A HIDDEN fence (project.fences_hidden) still counts — only a DELETED fence drops out. Before
+   * the engine has fenceSchedule the same figure is measured here from model.fences. */
+  var RX_JACUZZI = /(jacuzzi|hot ?tub|whirlpool|\bspa\b)/i;
+  var PARCEL_RX = { backyard: /(back ?yard|\byard\b|garden|achtertuin|\btuin\b)/i, roofTerrace: /(roof ?terrace|dakterras)/i, roofTop: /(roof ?top|\broof\b(?!.*terrace))/i, staircase: /(stair|trappenhuis)/i };
+  function r2(n) { return Math.round((+n || 0) * 100) / 100; }
+  function fenceFigures(model) {
+    var f = null;
+    try { if (E().fenceSchedule) f = E().fenceSchedule(model); } catch (e) { f = null; }
+    if (!f) { try { var sch = E().areaSchedule(model); if (sch && sch.fencing) f = sch.fencing; } catch (e) {} }
+    if (!f) {   // engine without fences yet: measure model.fences ourselves (mm → m), hidden or not
+      var sh = 0, ow = 0, n = 0;
+      ((model && model.fences) || []).forEach(function (fc) {
+        var p = (fc && fc.points) || [], len = 0;
+        for (var i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+        if (fc && fc.closed && p.length > 2) len += Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
+        if (!(len > 0)) return;
+        n++; if (fc.type === 'shared') sh += len; else ow += len;
+      });
+      f = { shared_m: sh / 1000, owned_m: ow / 1000, total_m: (sh + ow) / 1000, count: n };
+    }
+    return { shared: r2(f.shared_m), owned: r2(f.owned_m), count: +f.count || 0, hidden: !!(f.hidden || (model && model.project && model.project.fences_hidden)) };
+  }
+  function fpSyncValues(model) {
+    var sch = E().areaSchedule(model), t = sch.totals || {}, su = sch.surfaces || {}, v = { src: {} };
+    v.gla = r2(sch.gla_m2); v.liveable = r2(sch.liveable_m2); v.gross = r2(sch.gross_m2);
+    v.beds = +sch.bedrooms || 0; v.baths = +sch.bathrooms || 0;
+    v.garage = r2(t.garage); v.covered = r2(t.covered); v.storage = r2(t.storage); v.uncovered = r2(t.uncovered);
+    v.flooring = r2(su.flooring_m2); v.parkingSurface = r2(su.parking_m2);
+    v.parking = r2(v.parkingSurface + v.garage);   // Project Data has one Parking field; the valuation reads garage / carport as parking (_VL_MATCH)
+    v.pool = 0; v.jacuzzi = 0; v.src.pool = []; v.src.jacuzzi = [];
+    (su.rooms || []).forEach(function (r) {
+      if (r.zone !== 'pool') return;
+      var k = RX_JACUZZI.test(r.name || '') ? 'jacuzzi' : 'pool'; v[k] += +r.area_m2 || 0; v.src[k].push(r.name || r.label);
+    });
+    if (!(su.rooms || []).length && su.pool_m2) v.pool = +su.pool_m2;   // older engine: no per-room list
+    v.pool = r2(v.pool); v.jacuzzi = r2(v.jacuzzi);
+    var fc = fenceFigures(model);
+    v.fenceShared = fc.shared; v.fenceOwned = fc.owned; v.fenceCount = fc.count; v.fencesHidden = fc.hidden;
+    // Parcel Info: the plan has no parcel boundary, so only rooms NAMED as the parcel's outdoor areas can feed it
+    Object.keys(PARCEL_RX).forEach(function (k) { v[k] = 0; v.src[k] = []; });
+    (sch.levels || []).forEach(function (l) { (l.rooms || []).forEach(function (r) {
+      var nm = r.name || '';
+      var k = PARCEL_RX.roofTerrace.test(nm) ? 'roofTerrace' : PARCEL_RX.staircase.test(nm) ? 'staircase' : PARCEL_RX.backyard.test(nm) ? 'backyard' : PARCEL_RX.roofTop.test(nm) ? 'roofTop' : '';
+      if (k) { v[k] += +r.area_m2 || 0; v.src[k].push(nm + (l.name ? ' (' + l.name + ')' : '')); }
+    }); });
+    Object.keys(PARCEL_RX).forEach(function (k) { v[k] = r2(v[k]); });
+    var us = sch.units;
+    v.units = us ? us.units.map(function (u) { return { name: u.name, kind: u.kind, type: u.type_label || '', liveable: r2(u.liveable_m2), gross: r2(u.gross_m2), beds: u.bedrooms || 0, baths: u.bathrooms || 0 }; }) : [];
+    v.glaBasis = sch.gla_basis || 'all';
+    return v;
+  }
+  var syncCache = {};   // oid → { has, rev, saved_at, v }
+  async function fpSyncRead(oid, fresh) {
+    if (!oid) return { has: false };
+    if (!fresh && syncCache[oid]) return syncCache[oid];
+    var rec = await readPlan(oid);   // throws when it could not be read — the caller says so, never "no plan"
+    var out = rec && rec.model ? { has: true, rev: rec.rev || 0, saved_at: rec.saved_at || null, v: fpSyncValues(rec.model) } : { has: false };
+    syncCache[oid] = out;
+    return out;
+  }
+  function fpSyncNoteSaved(oid, rev, savedAt, model) {
+    try { syncCache[oid] = { has: true, rev: rev, saved_at: savedAt, v: fpSyncValues(model) }; } catch (e) { delete syncCache[oid]; }
+    try { window.dispatchEvent(new CustomEvent('sigma:fp-saved', { detail: { oid: oid, rev: rev } })); } catch (e) {}
+  }
+  window.fpSyncValues = fpSyncValues;
+  window.fpSyncRead = fpSyncRead;
 
   /* ---------------------------------------------------------------- §FP-QV-THUMBS (Sigma v2.828)
    * ASKED FOR: "When clicking on SIGMA FLOORPLAN on QV -> Show Thumbnail of the Ground Floorplan, and 2nd Level or
