@@ -15481,6 +15481,9 @@ function _lvReportBlock(order, accent){ try{
       <input type="number" id="eFlooring" placeholder="e.g. 185" min="0" step="0.1"></div>
     <div class="efg"><label>Parking (m²)</label>
       <input type="number" id="eParking" placeholder="e.g. 50" min="0" step="0.1"></div>
+    <!-- §GARAGE-AREA (v2.879) — asked for: Garage gets its own input (the SIGMA Floorplan garage / carport area syncs here, not into Parking) -->
+    <div class="efg"><label>Garage (m²)</label>
+      <input type="number" id="eGarage" placeholder="e.g. 36" min="0" step="0.1"></div>
     <!-- §POOL-AREAS (v2.544) — asked for: Pool and Jacuzzi sizes under Building Info -->
     <div class="efg"><label>Pool (m²)</label>
       <input type="number" id="ePool" placeholder="e.g. 32" min="0" step="0.1"></div>
@@ -15757,17 +15760,18 @@ function _lvReportBlock(order, accent){ try{
       <span style="font-size:11px;font-weight:700;color:var(--ink);">AWG</span>
       <span class="val-exchange-hint" id="vmRateHint">1 USD = 1.75 AWG</span>
     </div>
+    <style>/* §VAL-UNIT (v2.879) */ .val-table td.val-unit-td{width:78px;} .val-table select.val-unit{width:100%;min-width:64px;padding:5px 4px;font:600 11.5px Sora,system-ui,sans-serif;border:1px solid var(--border);border-radius:6px;background:var(--card,transparent);color:var(--ink);cursor:pointer;}</style>
     <!-- PARCEL TABLE -->
     <table class="val-table" id="vmParcelTable">
       <thead><tr>
         <th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🌍 Parcel / Land</th>
-        <th style="width:110px;color:#e0a93c;">Area (m²)</th>
-        <th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th>
+        <th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th>
+        <th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th>
         <th style="width:70px;color:#e0a93c;">%</th>
         <th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th>
         <th style="width:30px"></th>
       </tr></thead>
-      <tbody id="vmParcelBody"><tr><td colspan="2"><input class="val-label-input" value="Main Parcel / Lot" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">AWG&nbsp;275,000</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
+      <tbody id="vmParcelBody"><tr><td colspan="2"><input class="val-label-input" value="Main Parcel / Lot" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td class="val-unit-td"><select class="val-unit" aria-label="Unit" onchange="_valUnitChanged(this)"><option value="m2" selected>M2</option><option value="m1">M1</option><option value="w">Watts</option></select></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">AWG&nbsp;275,000</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
     </table>
     <button class="val-add-btn" onclick="addVMRow(&#39;vmParcelBody&#39;,&#39;Parcel&#39;)">+ Parcel Row</button>
     <!-- §VAL-COPY (v2.202) — copy all Current parcel rows into the Presumable Parcels section -->
@@ -15778,13 +15782,13 @@ function _lvReportBlock(order, accent){ try{
     <table class="val-table" id="vmBuildTable">
       <thead><tr>
         <th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🏗️ Building / Structure</th>
-        <th style="width:110px;color:#e0a93c;">Area (m²)</th>
-        <th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th>
+        <th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th>
+        <th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th>
         <th style="width:70px;color:#e0a93c;">%</th>
         <th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th>
         <th style="width:30px"></th>
       </tr></thead>
-      <tbody id="vmBuildBody"><tr><td colspan="2"><input class="val-label-input" value="Ground Floor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">AWG&nbsp;291,500</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr><tr><td colspan="2"><input class="val-label-input" value="Upper Floor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">—</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
+      <tbody id="vmBuildBody"><tr><td colspan="2"><input class="val-label-input" value="Ground Floor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td class="val-unit-td"><select class="val-unit" aria-label="Unit" onchange="_valUnitChanged(this)"><option value="m2" selected>M2</option><option value="m1">M1</option><option value="w">Watts</option></select></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">AWG&nbsp;291,500</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr><tr><td colspan="2"><input class="val-label-input" value="Upper Floor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td class="val-unit-td"><select class="val-unit" aria-label="Unit" onchange="_valUnitChanged(this)"><option value="m2" selected>M2</option><option value="m1">M1</option><option value="w">Watts</option></select></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">—</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
     </table>
     <button class="val-add-btn" onclick="addVMRow(&#39;vmBuildBody&#39;,&#39;Floor / Area&#39;)">+ Building Row</button>
     <!-- §VAL-COPY (v2.202) — copy all Current building rows into the Presumable Buildings section -->
@@ -15795,13 +15799,13 @@ function _lvReportBlock(order, accent){ try{
     <table class="val-table" id="vmCustomTable">
       <thead><tr>
         <th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">📐 Custom Areas</th>
-        <th style="width:110px;color:#e0a93c;">Area (m²)</th>
-        <th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th>
+        <th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th>
+        <th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th>
         <th style="width:70px;color:#e0a93c;">%</th>
         <th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th>
         <th style="width:30px"></th>
       </tr></thead>
-      <tbody id="vmCustomBody"><tr><td colspan="2"><input class="val-label-input" value="Pool / Outdoor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">—</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
+      <tbody id="vmCustomBody"><tr><td colspan="2"><input class="val-label-input" value="Pool / Outdoor" placeholder="Description" oninput="_valOnChange()"></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td class="val-unit-td"><select class="val-unit" aria-label="Unit" onchange="_valUnitChanged(this)"><option value="m2" selected>M2</option><option value="m1">M1</option><option value="w">Watts</option></select></td><td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td><td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td><td><div class="val-computed">—</div></td><td><button class="val-del-btn" onclick="delVMRow(this)" title="Remove">✕</button></td></tr></tbody>
     </table>
     <button class="val-add-btn" onclick="addVMRow(&#39;vmCustomBody&#39;,&#39;Custom Area&#39;)">+ Custom Row</button>
     <!-- §VAL-COPY (v2.345) — copy all Current custom rows into the Presumable Custom Areas section -->
@@ -15944,11 +15948,11 @@ function _lvReportBlock(order, accent){ try{
       <div style="margin:4px 0 12px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;"><div style="font-size:11px;font-weight:700;color:#a9781f;">Total Construction Development Cost</div><span style="display:inline-flex;align-items:center;gap:12px;"><label id="vmP2CostNotEstLbl" style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#8a7a6a;cursor:pointer;user-select:none;" title="No construction cost for this job: the report prints (Not Estimated)"><input type="checkbox" id="vmP2CostNotEst" onchange="_costNotEstToggle(this)" style="margin:0;">Not Estimated</label><label style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#8a7a6a;cursor:pointer;user-select:none;" title="Print the Construction Price on the report"><input type="checkbox" id="vmP2ShowConstrCost" checked onchange="_valOnChange()" style="margin:0;">Show on report</label></span></div><input type="text" id="vmP2DevCost" placeholder="e.g. AWG 500,000" oninput="_costNotEstSync();_valOnChange()" style="width:100%;padding:7px 10px;border:1.5px solid #d8c9a8;border-radius:7px;font-family:inherit;font-size:12px;box-sizing:border-box;background:#fff;"></div>
       <div style="font-family:Sora,sans-serif;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#2d8a52;margin:10px 0 9px;padding-bottom:5px;border-bottom:2px solid #2d8a52;">Presumable Valuation</div>
       <div class="val-rate-bar"><label>AWG ↔ USD Rate</label><span style="font-size:11px;color:var(--slate-lt);">1 USD =</span><input class="val-rate-input" type="number" id="vmP2AwgRate" value="1.75" min="0.01" step="0.01" oninput="calcValP2()" title="AWG per 1 USD"><span style="font-size:11px;font-weight:700;color:var(--ink);">AWG</span></div>
-      <table class="val-table" id="vmP2ParcelTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🌍 Parcel / Land</th><th style="width:110px;color:#e0a93c;">Area (m²)</th><th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2ParcelBody"></tbody></table>
+      <table class="val-table" id="vmP2ParcelTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🌍 Parcel / Land</th><th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th><th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2ParcelBody"></tbody></table>
       <button class="val-add-btn" onclick="addP2Row('vmP2ParcelBody','Parcel')">+ Parcel Row</button>
-      <table class="val-table" id="vmP2BuildTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🏗️ Building / Structure</th><th style="width:110px;color:#e0a93c;">Area (m²)</th><th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2BuildBody"></tbody></table>
+      <table class="val-table" id="vmP2BuildTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">🏗️ Building / Structure</th><th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th><th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2BuildBody"></tbody></table>
       <button class="val-add-btn" onclick="addP2Row('vmP2BuildBody','Floor / Area')">+ Building Row</button>
-      <table class="val-table" id="vmP2CustomTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">📐 Custom Areas</th><th style="width:110px;color:#e0a93c;">Area (m²)</th><th style="width:120px;color:#e0a93c;">Rate (AWG/m²)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2CustomBody"></tbody></table>
+      <table class="val-table" id="vmP2CustomTable"><thead><tr><th colspan="2" style="background:var(--cream);color:var(--gold);font-size:9.5px;letter-spacing:.1em;">📐 Custom Areas</th><th style="width:110px;color:#e0a93c;">QTY</th><th class="val-unit-th" style="width:78px;color:#e0a93c;" title="Unit of the quantity: M2 (m²), M1 (running metre) or Watts">UNIT</th><th style="width:120px;color:#e0a93c;">Rate (AWG/unit)</th><th style="width:70px;color:#e0a93c;">%</th><th style="width:140px;color:#e0a93c;" class="right">Total (AWG)</th><th style="width:30px"></th></tr></thead><tbody id="vmP2CustomBody"></tbody></table>
       <button class="val-add-btn" onclick="addP2Row('vmP2CustomBody','Custom Area')">+ Custom Row</button>
       <table class="val-table" style="margin-top:.5rem;"><tbody>
         <tr class="vsub"><td>🌍 Parcel</td><td></td><td></td><td class="right" id="vmP2SubParcel">—</td><td></td></tr>
@@ -20871,6 +20875,7 @@ var REPORT_STRINGS = {
     colParcel:'Parcel',
     colAreaM2Ent:'Area m&sup2;',
     colAreaM2:'Area m²',
+    colQty:'QTY', colRatePerUnit:'Rate /unit',   // §VAL-UNIT (v2.879)
     colRatePerM2Ent:'Rate /m&sup2;',
     colRatePerM2:'Rate /m²',
     colTotalArea:'Total Area', colLiveableArea:'Liveable Area',
@@ -21328,6 +21333,7 @@ var REPORT_STRINGS = {
     colParcel:'Perceel',
     colAreaM2Ent:'Oppervl. m&sup2;',
     colAreaM2:'Oppervl. m²',
+    colQty:'Aantal', colRatePerUnit:'Tarief /eenh.',   // §VAL-UNIT (v2.879)
     colRatePerM2Ent:'Tarief /m&sup2;',
     colRatePerM2:'Tarief /m²',
     colTotalArea:'Totale oppervl.', colLiveableArea:'Woonoppervlakte',
@@ -55567,7 +55573,7 @@ async function _hpCopyGo(id){
 // ╚══════════════════════════════════════════════════════════════════════════════╝
 var SPACA = { order:null, busy:false };
 var SPACA_SIZES = [['parcel','Parcel size'],['gla','Building size (GLA)'],['backyard','Backyard'],['roofTop','Roof top'],['roofTerrace','Roof terrace'],
-                   ['staircase','Staircase'],['pool','Pool'],['jacuzzi','Jacuzzi'],['storage','Storage'],['fencingShared','Fencing shared'],['fencingOwned','Fencing owned'],
+                   ['staircase','Staircase'],['pool','Pool'],['jacuzzi','Jacuzzi'],['storage','Storage'],['garage','Garage'],['fencingShared','Fencing shared'],['fencingOwned','Fencing owned'],
                    ['flooring','Flooring'],['parking','Parking']];
 function _spEsc(s){ return (typeof _erEsc === 'function') ? _erEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
@@ -58088,7 +58094,7 @@ var EDIT_LS_KEY      = 'editDraft_';
 var EDIT_SB_TIMEOUT  = 8000;
 
 // All field IDs in the edit modal
-var EDIT_FIELD_IDS=['eId','eStatus','eOrderDate','eDue','eInspDate','eAppraiser','eInspector','eClientCompany','eClientFirst','eClientLast','eClientWork','eClientCell','eEmail','eClientAddr','eCity','eZip','eCountry','eStateZip','eHearFrom','eClientLang','ePropCategory','ePropCategoryOther','eAddress','ePropType','eCondoPct','eLotSize','eRopvZone','eLegal','eAPN','eOwner','ePurpose','eFinInst','eFee','eFeeStatus','ePmBase','ePmRate','eDiscType','eDiscVal','eFlag','eFlagOther','eLoanAmt','eBuildType','eBldgName','eUnitNo','eBldgStyle','eGLA','eYearBuilt','eBeds','eBaths','eFencingShared','eFencingOwned','eFlooring','eParking','eBackyard','eRoofTop','eRoofTerrace','eStaircase','ePool','eJacuzzi','eStorage','eBldgNote1','eCompDate','eBuilder','eRevision','eAssignNotes','eComps'];
+var EDIT_FIELD_IDS=['eId','eStatus','eOrderDate','eDue','eInspDate','eAppraiser','eInspector','eClientCompany','eClientFirst','eClientLast','eClientWork','eClientCell','eEmail','eClientAddr','eCity','eZip','eCountry','eStateZip','eHearFrom','eClientLang','ePropCategory','ePropCategoryOther','eAddress','ePropType','eCondoPct','eLotSize','eRopvZone','eLegal','eAPN','eOwner','ePurpose','eFinInst','eFee','eFeeStatus','ePmBase','ePmRate','eDiscType','eDiscVal','eFlag','eFlagOther','eLoanAmt','eBuildType','eBldgName','eUnitNo','eBldgStyle','eGLA','eYearBuilt','eBeds','eBaths','eFencingShared','eFencingOwned','eFlooring','eParking','eGarage','eBackyard','eRoofTop','eRoofTerrace','eStaircase','ePool','eJacuzzi','eStorage','eBldgNote1','eCompDate','eBuilder','eRevision','eAssignNotes','eComps'];
 
 
 
@@ -58372,7 +58378,7 @@ function _editApplyToOrder(idx,snap){
   });
   // §OUTDOOR-AREAS (v2.542) — Backyard / Roof Top / Roof Terrace / Staircase (m²). Unlike the
   //   older fields above, emptying the box clears the value (a mistyped area must be removable).
-  [['eBackyard','backyard'],['eRoofTop','roofTop'],['eRoofTerrace','roofTerrace'],['eStaircase','staircase'],['ePool','pool'],['eJacuzzi','jacuzzi'],['eStorage','storage']].forEach(function(f){   // §POOL-AREAS (v2.544) adds pool/jacuzzi, §STORAGE-AREA (v2.719) storage
+  [['eBackyard','backyard'],['eRoofTop','roofTop'],['eRoofTerrace','roofTerrace'],['eStaircase','staircase'],['ePool','pool'],['eJacuzzi','jacuzzi'],['eStorage','storage'],['eGarage','garage']].forEach(function(f){   // §POOL-AREAS (v2.544) adds pool/jacuzzi, §STORAGE-AREA (v2.719) storage
     var v = snap[f[0]]; if(v === undefined) return;               // field not on screen — keep
     if(String(v).trim() === ''){ o[f[1]] = ''; return; }
     var n = parseFloat(v); if(!isNaN(n) && n >= 0) o[f[1]] = n;
@@ -58927,6 +58933,7 @@ function openEdit(order) {
   sv('ePool',          order.pool        != null ? order.pool        : '');   // §POOL-AREAS (v2.544)
   sv('eJacuzzi',       order.jacuzzi     != null ? order.jacuzzi     : '');
   sv('eStorage',       order.storage     != null ? order.storage     : '');   // §STORAGE-AREA (v2.719)
+  sv('eGarage',        order.garage      != null ? order.garage      : '');   // §GARAGE-AREA (v2.879)
   sv('eCompDate', order.compDate || '');
   sv('eBuilder',  order.builder  || '');
   // Year label: T3 = "Year Built / Projected"
@@ -59382,7 +59389,7 @@ function _valCapture() {
     body.querySelectorAll('tr').forEach(function(row) {
       var label = (row.querySelector('.val-label-input') || {}).value || '';
       var nums  = row.querySelectorAll('input[type="number"]');
-      rows.push({ label:label, area:(nums[0]||{}).value||'', rate:(nums[1]||{}).value||'', pct:(nums[2]||{}).value||'', link:row.dataset.link||undefined, fire:(row.dataset.fire==='0'?false:undefined) });   // §VAL-LINK (v2.544) · §RCV-FIRE (v2.862) fire:false = not in the fire-insurance V3
+      rows.push({ label:label, area:(nums[0]||{}).value||'', unit:_valUnitOfRow(row), rate:(nums[1]||{}).value||'', pct:(nums[2]||{}).value||'', link:row.dataset.link||undefined, fire:(row.dataset.fire==='0'?false:undefined) });   // §VAL-LINK (v2.544) · §RCV-FIRE (v2.862) fire:false = not in the fire-insurance V3
     });
     return rows;
   }
@@ -60056,6 +60063,7 @@ function addP2Row(bodyId, defaultLabel){
   var tr=document.createElement('tr');
   tr.innerHTML='<td colspan="2"><input class="val-label-input" value="'+(defaultLabel||'')+'" placeholder="Description" oninput="_valOnChange()"></td>'
     +'<td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValP2();_valDirty=true;"></td>'
+    +_valUnitTd('m2')   // §VAL-UNIT (v2.879)
     +'<td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValP2();_valDirty=true;"></td>'
     +'<td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValP2();_valDirty=true;"></td>'
     +'<td><div class="val-computed">—</div></td>'
@@ -60087,7 +60095,7 @@ function _valCopyToP2(srcBodyId, destBodyId, defLabel){
   src.querySelectorAll('tr').forEach(function(row){
     var label=(row.querySelector('.val-label-input')||{}).value||'';
     var nums=row.querySelectorAll('input[type="number"]');
-    rows.push({ label:label, area:(nums[0]||{}).value||'', rate:(nums[1]||{}).value||'', pct:(nums[2]||{}).value||'' });
+    rows.push({ label:label, area:(nums[0]||{}).value||'', unit:_valUnitOfRow(row), rate:(nums[1]||{}).value||'', pct:(nums[2]||{}).value||'' });   // §VAL-UNIT (v2.879)
   });
   if(!rows.length){ alert('There are no rows to copy yet.'); return; }
   // §VAL-COPY-GUARD (v2.345) — this copy REPLACES the Presumable table wholesale. Until
@@ -60106,6 +60114,7 @@ function _valCopyToP2(srcBodyId, destBodyId, defLabel){
     if(nums[0]) nums[0].value=r.area;
     if(nums[1]) nums[1].value=r.rate;
     if(nums[2]) nums[2].value=(r.pct!==undefined&&r.pct!=='')?r.pct:'100';
+    _valUnitSet(row, r.unit);   // §VAL-UNIT (v2.879)
   });
   try{ calcValP2(); }catch(e){}
   try{ _valDirty=true; if(typeof _valLocalSave==='function') _valLocalSave(); }catch(e){}
@@ -60174,7 +60183,7 @@ function _costNotEstToggle(cb){
 function _valCaptureP2(){
   function cap(id){ var rows=[]; var b=document.getElementById(id); if(!b) return rows;
     b.querySelectorAll('tr').forEach(function(row){ var label=(row.querySelector('.val-label-input')||{}).value||''; var nums=row.querySelectorAll('input[type="number"]');
-      rows.push({label:label,area:(nums[0]||{}).value||'',rate:(nums[1]||{}).value||'',pct:(nums[2]||{}).value||'',link:row.dataset.link||undefined,fire:(row.dataset.fire==='0'?false:undefined)}); });   // §VAL-LINK (v2.544) · §RCV-FIRE-P2 (v2.865)
+      rows.push({label:label,area:(nums[0]||{}).value||'',unit:_valUnitOfRow(row),rate:(nums[1]||{}).value||'',pct:(nums[2]||{}).value||'',link:row.dataset.link||undefined,fire:(row.dataset.fire==='0'?false:undefined)}); });   // §VAL-LINK (v2.544) · §RCV-FIRE-P2 (v2.865)
     return rows; }
   var g=function(id){return (document.getElementById(id)||{}).value||'';};
   // §T3-BAND-SHOW (v2.368) — a MISSING checkbox reads as "show". That default is what keeps
@@ -60216,6 +60225,7 @@ function _valRestoreP2(pd){
   function fill(id, rows, def){ if(!rows || !rows.length){ if(_pRowsExplicit && Array.isArray(rows)){ var b0=document.getElementById(id); if(b0) b0.innerHTML=''; } return; } var b=document.getElementById(id); if(!b) return; b.innerHTML=''; rows.forEach(function(r){ addP2Row(id, r.label||def); var row=b.lastElementChild; var nums=row.querySelectorAll('input[type="number"]'); if(nums[0])nums[0].value=r.area; if(nums[1])nums[1].value=r.rate; if(nums[2])nums[2].value=(r.pct!==undefined&&r.pct!=='')?r.pct:'100'; }); }
   fill('vmP2ParcelBody', pd.parcel, 'Parcel'); fill('vmP2BuildBody', pd.build, 'Floor'); fill('vmP2CustomBody', pd.custom, 'Custom');
   _valLinkKeys('vmP2ParcelBody', pd.parcel); _valLinkKeys('vmP2BuildBody', pd.build); _valLinkKeys('vmP2CustomBody', pd.custom);   // §VAL-LINK (v2.544)
+  _valUnitKeys('vmP2ParcelBody', pd.parcel); _valUnitKeys('vmP2BuildBody', pd.build); _valUnitKeys('vmP2CustomBody', pd.custom);   // §VAL-UNIT (v2.879)
   if(typeof pd.link === 'boolean') _VL.p2 = pd.link;
   if(Array.isArray(pd.linkSkip)) _VL_SKIP.p2 = pd.linkSkip.slice();
   _VFS.p2 = (pd.fpSync && typeof pd.fpSync === 'object') ? pd.fpSync : null;   // §FP-SYNC (v2.879)
@@ -60652,6 +60662,43 @@ function calcValModal() {
 }
 
 // ── ADD / DELETE ROWS ─────────────────────────────────────────────────────────
+// ╔══════════════════════════════════════════════════════════════════════════════╗
+// ║  §VAL-UNIT (v2.879) — QTY + UNIT on every valuation row                       ║
+// ║                                                                              ║
+// ║  ASKED FOR: "Under Valuation, please add another narrow column between Area   ║
+// ║  & Rate, call it UNIT, and under UNIT, should be following in a dropdown     ║
+// ║  menu: M2, M1, Watts. and then Call the Column "AREA" to QTY".                ║
+// ║                                                                              ║
+// ║  Stored on the row as unit:'m1' | 'w'; M2 is the default and is NOT written   ║
+// ║  (absent = M2), so every valuation saved before this reads and prints exactly ║
+// ║  as it did. The maths is unchanged: value = QTY × Rate × %. The report keeps  ║
+// ║  "Area m²" while every row is M2; with any M1 / Watts row it prints QTY with ║
+// ║  each row's unit (m², m, W). Fencing synced from Project Data is M1.          ║
+// ╚══════════════════════════════════════════════════════════════════════════════╝
+var VAL_UNITS = [['m2','M2'],['m1','M1'],['w','Watts']];
+function _valUnitNorm(u){ return (u === 'm1' || u === 'w') ? u : 'm2'; }
+function _valUnitTd(u){
+  u = _valUnitNorm(u);
+  return '<td class="val-unit-td"><select class="val-unit" aria-label="Unit" onchange="_valUnitChanged(this)">'
+    + VAL_UNITS.map(function(x){ return '<option value="' + x[0] + '"' + (x[0] === u ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></td>';
+}
+// A row without the cell (an older markup row) gets one right after its QTY box.
+function _valUnitEnsure(tr){
+  if(!tr || tr.querySelector('select.val-unit')) return;
+  var n = tr.querySelector('input[type="number"]'), td = n && n.closest('td'); if(!td) return;
+  var t = document.createElement('tbody'); t.innerHTML = '<tr>' + _valUnitTd('m2') + '</tr>';
+  td.parentNode.insertBefore(t.firstChild.firstChild, td.nextSibling);
+}
+function _valUnitOfRow(tr){ var s = tr && tr.querySelector('select.val-unit'); var u = s ? _valUnitNorm(s.value) : 'm2'; return u === 'm2' ? undefined : u; }
+function _valUnitSet(tr, u){ if(!tr) return; _valUnitEnsure(tr); var s = tr.querySelector('select.val-unit'); if(s) s.value = _valUnitNorm(u); }
+function _valUnitKeys(bodyId, rows){
+  var b = document.getElementById(bodyId); if(!b) return;
+  var trs = b.querySelectorAll('tr');
+  Array.prototype.forEach.call(trs, function(tr, i){ _valUnitSet(tr, Array.isArray(rows) && rows[i] ? rows[i].unit : 'm2'); });
+}
+function _valUnitForKey(k){ return /^fencing/.test(String(k || '')) ? 'm1' : 'm2'; }
+function _valUnitChanged(sel){ try{ _valDirty = true; if(typeof _valLocalSave === 'function') _valLocalSave(); }catch(e){} try{ if(typeof fpsValRefresh === 'function') fpsValRefresh(); }catch(e){} }
+try{ window._valUnitChanged = _valUnitChanged; window._valUnitSet = _valUnitSet; window._valUnitOfRow = _valUnitOfRow; }catch(e){}
 function addVMRow(bodyId, defaultLabel) {
   var body = document.getElementById(bodyId);
   if (!body) return;
@@ -60659,6 +60706,7 @@ function addVMRow(bodyId, defaultLabel) {
   tr.innerHTML =
     '<td colspan="2"><input class="val-label-input" value="' + defaultLabel + '" placeholder="Description" oninput="_valOnChange()"></td>' +
     '<td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td>' +
+    _valUnitTd('m2') +   // §VAL-UNIT (v2.879)
     '<td><input class="val-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcValModal();_valDirty=true;"></td>' +
     '<td><input class="val-input" type="number" min="0" max="100" step="0.01" placeholder="100" value="100" oninput="_valClampPct(this);calcValModal();_valDirty=true;"></td>' +
     '<td><div class="val-computed">—</div></td>' +
@@ -60708,10 +60756,11 @@ var _VL_SIDES = {
 var _VL_MATCH = {
   backyard:/\b(back ?yard|garden|achtertuin)\b/i, roofTop:/\broof ?top\b/i, roofTerrace:/\b(roof ?terrace|dakterras)\b/i,
   staircase:/\b(stair(case|s|way)?|trappenhuis)\b/i, fencingShared:/fenc\w*.*shared|shared.*fenc/i, fencingOwned:/fenc\w*.*own|own\w*.*fenc/i,
-  flooring:/\bflooring\b/i, parking:/\b(parking|car ?port|garage)\b/i,
+  flooring:/\bflooring\b/i, parking:/\bparking\b/i, garage:/\b(garage|car ?port)\b/i,   // §GARAGE-AREA (v2.879): a garage is its own item now
+ 
   pool:/\b(swimming )?pool\b/i, jacuzzi:/\b(jacuzzi|hot ?tub|whirlpool)\b/i, storage:/\b(storage|store ?room|shed|berging)\b/i
 };
-var _VL_EXTRAS = [['backyard','Backyard Area'],['roofTop','Roof Top Area'],['roofTerrace','Roof Terrace Area'],['staircase','Staircase Area'],['pool','Pool'],['jacuzzi','Jacuzzi'],['storage','Storage Area'],
+var _VL_EXTRAS = [['backyard','Backyard Area'],['roofTop','Roof Top Area'],['roofTerrace','Roof Terrace Area'],['staircase','Staircase Area'],['pool','Pool / Jacuzzi'],['jacuzzi','Jacuzzi'],['storage','Storage Area'],['garage','Garage'],
                   ['fencingShared','Fencing Shared'],['fencingOwned','Fencing Owned'],['flooring','Flooring Area'],['parking','Parking Area']];
 
 // What Project Data says, as [parcelRows, buildRows, customRows] of {key,label,area}.
@@ -60797,7 +60846,7 @@ function _valLinkSync(side, adopt){
     var anchor = null;
     want.forEach(function(w){
       var tr = byKey[w.key];
-      if(!tr){ S.add(id, w.label); tr = body.lastElementChild; tr.dataset.link = w.key; changed = true;
+      if(!tr){ S.add(id, w.label); tr = body.lastElementChild; tr.dataset.link = w.key; changed = true; _valUnitSet(tr, _valUnitForKey(w.key));   // §VAL-UNIT: fencing = M1
                var pct = tr.querySelectorAll('input[type="number"]')[2]; if(pct && !pct.value) pct.value = '100'; }
       var lbl = tr.querySelector('.val-label-input'), area = tr.querySelectorAll('input[type="number"]')[0];
       if(lbl && lbl.value !== w.label){ lbl.value = w.label; changed = true; }
@@ -61037,9 +61086,9 @@ var FPS_MAP = {
     ['eBaths','baths','baths','Bathrooms','',0],
     ['eStorage','storage','storage','Storage','m²',2],
     ['eFlooring','flooring','flooring','Flooring','m²',2],
-    ['eParking','parking','parking','Parking (parking + garage / carport)','m²',2],
-    ['ePool','pool','pool','Pool','m²',2],
-    ['eJacuzzi','jacuzzi','jacuzzi','Jacuzzi','m²',2],
+    ['eParking','parking','parking','Parking','m²',2],
+    ['eGarage','garage','garage','Garage (garage / carport)','m²',2],
+    ['ePool','pool','pool','Pool / Jacuzzi','m²',2],
     ['eFencingShared','fenceShared','fencingShared','Fencing Shared','m',2],
     ['eFencingOwned','fenceOwned','fencingOwned','Fencing Owned','m',2]
   ],
@@ -61151,7 +61200,6 @@ function _fpsStripHtml(t, o, res, err){
     if(t === 'building'){
       if(v.gross) info.push('Gross building area ' + _fpsFmt(v.gross, 2) + ' m²');
       if(v.covered) info.push('Covered outdoor ' + _fpsFmt(v.covered, 2) + ' m²');
-      if(v.garage) info.push('Garage / carport ' + _fpsFmt(v.garage, 2) + ' m² (in Parking)');
       if(v.uncovered) info.push('Uncovered outdoor ' + _fpsFmt(v.uncovered, 2) + ' m²');
       var apts = (v.units || []).filter(function(u){ return u.kind === 'apartment'; });
       if(apts.length) info.push(apts.length + ' apartment' + (apts.length === 1 ? '' : 's') + ': ' + apts.map(function(u){ return _fpsEsc(u.name) + ' ' + _fpsFmt(u.liveable, 2) + ' m²' + (u.type ? ' (' + _fpsEsc(u.type) + ')' : ''); }).join(', '));
@@ -61276,28 +61324,32 @@ async function fpsValSync(side){
   L.src.forEach(function(rows, t){
     rows.forEach(function(w){
       if(w.area === '') return;
-      var tr = _fpsValFind(side, w, t, taken, o), a = _fpsFmt(w.area, 2);
+      var tr = _fpsValFind(side, w, t, taken, o), a = _fpsFmt(w.area, 2), u = _valUnitForKey(w.key);   // §VAL-UNIT: fencing M1, areas M2
       if(tr){
         taken.push(tr);
-        if(String(_fpsArea(tr)).trim() === '' || !_fpsSame(_fpsArea(tr), w.area)) plan.push({ tr:tr, w:w, t:t, old:_fpsArea(tr), nv:a, label:_fpsLabel(tr) || w.label });
+        var ou = _valUnitOfRow(tr) || 'm2', areaSame = String(_fpsArea(tr)).trim() !== '' && _fpsSame(_fpsArea(tr), w.area);
+        if(!areaSame || ou !== u) plan.push({ tr:tr, w:w, t:t, old:_fpsArea(tr), nv:areaSame ? _fpsArea(tr) : a, u:u, ou:ou, label:_fpsLabel(tr) || w.label });
         else plan.push({ tr:tr, w:w, t:t, same:true });
-      } else plan.push({ add:true, w:w, t:t, nv:a, label:w.label });
+      } else plan.push({ add:true, w:w, t:t, nv:a, u:u, label:w.label });
     });
   });
   // An area that is gone from Project Data (e.g. the fences were deleted): its own linked row goes to 0 — the row stays.
   _VL_EXTRAS.forEach(function(x){
     if(L.vals[x[0]] != null) return;
     var r = _fpsRowsOf(side).filter(function(r){ return r.t === 2 && r.tr.dataset.link === x[0] && _fpsN(_fpsArea(r.tr)) !== 0; })[0];
-    if(r) plan.push({ tr:r.tr, w:{ key:x[0], label:x[1] }, t:2, old:_fpsArea(r.tr), nv:'0', label:_fpsLabel(r.tr) || x[1] });
+    if(r) plan.push({ tr:r.tr, w:{ key:x[0], label:x[1] }, t:2, old:_fpsArea(r.tr), nv:'0', u:_valUnitOfRow(r.tr) || 'm2', ou:_valUnitOfRow(r.tr) || 'm2', label:_fpsLabel(r.tr) || x[1] });
   });
   var todo = plan.filter(function(p){ return !p.same; });
   if(todo.length && !confirm('SYNC the ' + which + ' Valuation areas from Project Data?\n\n'
-      + todo.map(function(p){ return p.add ? '• ' + p.label + ' — new row: ' + p.nv + ' (enter its rate)' : '• ' + p.label + ': ' + (String(p.old).trim() === '' ? 'empty' : p.old) + ' → ' + p.nv; }).join('\n')
-      + '\n\nOnly the areas change. Rates and % stay as they are, and no row is removed.')) return;
+      + todo.map(function(p){ var U = function(u){ return u === 'm1' ? 'M1' : u === 'w' ? 'Watts' : 'M2'; };
+          return p.add ? '• ' + p.label + ' — new row: ' + p.nv + ' ' + U(p.u) + ' (enter its rate)'
+            : '• ' + p.label + ': ' + (String(p.old).trim() === '' ? 'empty' : p.old) + (p.ou !== p.u ? ' ' + U(p.ou) : '') + ' → ' + p.nv + (p.ou !== p.u ? ' ' + U(p.u) : ''); }).join('\n')
+      + '\n\nOnly the quantities (and fencing\u2019s unit, M1) change. Rates and % stay as they are, and no row is removed.')) return;
   todo.forEach(function(p){
     var tr = p.tr;
     if(p.add){ S.add(S.bodies[p.t], p.label); tr = document.getElementById(S.bodies[p.t]).lastElementChild; var pct = tr.querySelectorAll('input[type="number"]')[2]; if(pct && !pct.value) pct.value = '100'; }
     var n = tr.querySelectorAll('input[type="number"]')[0]; if(n) n.value = p.nv;
+    if(p.u) _valUnitSet(tr, p.u);   // §VAL-UNIT
     p.tr = tr;
   });
   plan.forEach(function(p){
@@ -61438,6 +61490,7 @@ function restoreVMData(data) {
   fillBody('vmCustomBody', data.custom);
   // §VAL-LINK (v2.544) — which rows are linked, and whether this valuation is Linked or Manual.
   _valLinkKeys('vmParcelBody', data.parcel); _valLinkKeys('vmBuildBody', data.build); _valLinkKeys('vmCustomBody', data.custom);
+  _valUnitKeys('vmParcelBody', data.parcel); _valUnitKeys('vmBuildBody', data.build); _valUnitKeys('vmCustomBody', data.custom);   // §VAL-UNIT (v2.879)
   try { _rcvRestore(data.rcvFire || null); _rcvFireKeys('vmBuildBody', data.build); _rcvFireKeys('vmCustomBody', data.custom); } catch(e){}   // §RCV-FIRE (v2.862)
   if(typeof data.link === 'boolean') _VL.cur = data.link;
   if(Array.isArray(data.linkSkip)) _VL_SKIP.cur = data.linkSkip.slice();
@@ -67102,6 +67155,13 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
     }
     return false;
   }
+  // §VAL-UNIT (v2.879) — a valuation with any M1 / Watts row prints QTY + the row's unit; all-M2 prints as before.
+  var _vuAll = [].concat(vd.parcel || [], vd.build || [], vd.custom || [], (vd.presumData && vd.presumData.parcel) || [], (vd.presumData && vd.presumData.build) || [], (vd.presumData && vd.presumData.custom) || []);
+  var _vuMixed = _vuAll.some(function(r){ return r && (r.unit === 'm1' || r.unit === 'w'); });
+  function _vuSfx(r){ return (r && r.unit === 'm1') ? 'm' : (r && r.unit === 'w') ? 'W' : 'm²'; }
+  function _vuQty(r){ var a = (r && r.area != null) ? String(r.area) : ''; return (_vuMixed && a.trim() !== '') ? esc(a) + '&nbsp;' + _vuSfx(r) : esc(a); }
+  var _vuAreaHd = function(k){ return _vuMixed ? _rt('colQty') : _rt(k); };
+  var _vuRateHd = function(k){ return _vuMixed ? _rt('colRatePerUnit') : _rt(k); };
   function valRows(rows, fallback) {
     if (!rows || !rows.length) return '<tr><td colspan="4">' + fallback + '</td><td class="num">—</td></tr>';
     var html = '';
@@ -67114,7 +67174,7 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
       // §VAL-TIGHT (v2.199) — compact rows (2px) to reclaim vertical space so Current + Presumable fit one page.
       html += '<tr>'
         + '<td style="padding:2px 9px;font-size:9.5px;color:#3a352e;border-bottom:1px solid #efe9dd;">' + esc(r.label) + '</td>'
-        + '<td style="padding:2px 8px;font-size:9.5px;color:#3a352e;text-align:right;font-family:IBM Plex Mono,monospace;border-bottom:1px solid #efe9dd;">' + esc(r.area) + '</td>'
+        + '<td style="padding:2px 8px;font-size:9.5px;color:#3a352e;text-align:right;font-family:IBM Plex Mono,monospace;border-bottom:1px solid #efe9dd;">' + _vuQty(r) + '</td>'
         + '<td style="padding:2px 8px;font-size:9.5px;color:#3a352e;text-align:right;font-family:IBM Plex Mono,monospace;border-bottom:1px solid #efe9dd;">' + esc(r.rate) + '</td>'
         + '<td style="padding:2px 8px;font-size:9.5px;color:#3a352e;text-align:right;border-bottom:1px solid #efe9dd;">' + dispPct + '</td>'
         + '<td style="padding:2px 9px;font-size:9.5px;color:#0f0d0a;text-align:right;font-weight:600;font-family:IBM Plex Mono,monospace;border-bottom:1px solid #efe9dd;">' + dispVal + '</td>'
@@ -70601,7 +70661,7 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
       total+=val;
       body+='<tr>'
         +'<td style="padding:3px 9px;font-size:9px;color:#5a4a38;border-bottom:1px solid #efe9dd;">'+esc(r.label||'Parcel')+'</td>'
-        +'<td style="padding:3px 9px;font-size:9px;text-align:right;color:#6a5a48;border-bottom:1px solid #efe9dd;font-family:IBM Plex Mono,monospace;">'+(r.area?esc(r.area):'—')+'</td>'
+        +'<td style="padding:3px 9px;font-size:9px;text-align:right;color:#6a5a48;border-bottom:1px solid #efe9dd;font-family:IBM Plex Mono,monospace;">'+(r.area?_vuQty(r):'—')+'</td>'
         +'<td style="padding:3px 9px;font-size:9px;text-align:right;color:#6a5a48;border-bottom:1px solid #efe9dd;font-family:IBM Plex Mono,monospace;">'+(r.rate?nf(r.rate):'—')+'</td>'
         +'<td style="padding:3px 9px;font-size:9px;text-align:right;font-weight:700;color:#0f0d0a;border-bottom:1px solid #efe9dd;font-family:IBM Plex Mono,monospace;">'+(val>0?nf(val):'—')+'</td>'
       +'</tr>';
@@ -70611,8 +70671,8 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
       +'<table style="width:100%;border-collapse:collapse;">'
         +'<thead><tr style="background:#faf6ee;">'
           +'<th style="padding:3px 9px;font-size:8px;text-align:left;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_rt('colParcel')+'</th>'
-          +'<th style="padding:3px 9px;font-size:8px;text-align:right;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_rt('colAreaM2Ent')+'</th>'
-          +'<th style="padding:3px 9px;font-size:8px;text-align:right;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_rt('colRatePerM2Ent')+'</th>'
+          +'<th style="padding:3px 9px;font-size:8px;text-align:right;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_vuAreaHd('colAreaM2Ent')+'</th>'
+          +'<th style="padding:3px 9px;font-size:8px;text-align:right;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_vuRateHd('colRatePerM2Ent')+'</th>'
           +'<th style="padding:3px 9px;font-size:8px;text-align:right;color:#8a7a6a;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">'+_rt('colValue')+'</th>'
         +'</tr></thead><tbody>'+body+'</tbody>'
         +'<tfoot><tr style="background:#f3eee4;border-top:1.5px solid #d8c9a8;">'
@@ -70696,9 +70756,9 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
   +'<th style="padding:5px 10px;font-size:9px;font-weight:700;color:#6a5a48;text-align:left;'
   +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colComponent')+'</th>'
   +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;'
-  +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colAreaM2')+'</th>'
+  +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_vuAreaHd('colAreaM2')+'</th>'
   +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;'
-  +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colRatePerM2')+'</th>'
+  +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_vuRateHd('colRatePerM2')+'</th>'
   +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;'
   +'letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">%</th>'
   +'<th style="padding:5px 10px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;'
@@ -70811,8 +70871,8 @@ rcHeaderText:'', rcHeaderLogo:'None', rcHeaderLogoSize:22, rcHeaderLogoOffsetY:0
       _vnS=((typeof RC!=='undefined'&&RC&&RC.rcValNumSize)?RC.rcValNumSize:'17px');
   var _thRow='<thead><tr style="background:#f0ece4;">'
     +'<th style="padding:5px 10px;font-size:9px;font-weight:700;color:#6a5a48;text-align:left;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colComponent')+'</th>'
-    +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colAreaM2')+'</th>'
-    +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_rt('colRatePerM2')+'</th>'
+    +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_vuAreaHd('colAreaM2')+'</th>'
+    +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">'+_vuRateHd('colRatePerM2')+'</th>'
     +'<th style="padding:5px 8px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid #e8e0d4;">%</th>'
     +'<th style="padding:5px 10px;font-size:9px;font-weight:700;color:#6a5a48;text-align:right;letter-spacing:.1em;text-transform:uppercase;">'+_rt('colValue')+'</th>'
     +'</tr></thead>';
@@ -80990,6 +81050,7 @@ function _toRow(o) {
       pool:(o.pool!=null&&o.pool!==''?o.pool:undefined),            // §POOL-AREAS (v2.544)
       jacuzzi:(o.jacuzzi!=null&&o.jacuzzi!==''?o.jacuzzi:undefined),
       storage:(o.storage!=null&&o.storage!==''?o.storage:undefined),   // §STORAGE-AREA (v2.719)
+      garage:(o.garage!=null&&o.garage!==''?o.garage:undefined),      // §GARAGE-AREA (v2.879)
       fpSync:((o.fpSync&&typeof o.fpSync==='object'&&Object.keys(o.fpSync).length)?o.fpSync:undefined),   // §FP-SYNC (v2.879) — what the Parcel / Building Info SYNC buttons last copied from the SIGMA Floorplan; only when set
       costItems:(o.costItems&&typeof o.costItems==='object')?o.costItems:null,
       costQty:(o.costQty&&typeof o.costQty==='object'&&Object.keys(o.costQty).length)?o.costQty:undefined,   // §COST-QTY (v2.663)
@@ -81369,6 +81430,7 @@ function _fromRow(row, order) {
       order.pool        = (x.pool        != null && x.pool        !== '') ? x.pool        : '';   // §POOL-AREAS (v2.544)
       order.jacuzzi     = (x.jacuzzi     != null && x.jacuzzi     !== '') ? x.jacuzzi     : '';
       order.storage     = (x.storage     != null && x.storage     !== '') ? x.storage     : '';   // §STORAGE-AREA (v2.719)
+      order.garage      = (x.garage      != null && x.garage      !== '') ? x.garage      : '';   // §GARAGE-AREA (v2.879)
       order.fpSync      = (x.fpSync && typeof x.fpSync === 'object' && !Array.isArray(x.fpSync)) ? x.fpSync : {};   // §FP-SYNC (v2.879) — unconditional: absent = never synced
       if (x.costTotal    !=null && x.costTotal    !=='') order.costTotal     = x.costTotal;
       if (x.costItems && typeof x.costItems==='object')  order.costItems     = x.costItems;
@@ -99385,8 +99447,9 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
       var st = FENCE_STYLE[fenceType(fc)], pts = fc.closed ? fc.points.concat([fc.points[0]]) : fc.points;
       s.push('<polyline class="pfp-fence pfp-fence-' + fenceType(fc) + '" points="' + poly2str(pts) + '" fill="none" stroke="' + st.color + '" stroke-width="0.5" stroke-linejoin="round"' + (st.dash ? ' stroke-dasharray="2.2,1.4"' : '') + '/>');
       var mid = fenceMidpoint(fc); if (!mid) return;
-      var mq = P(mid.p), ang = Math.atan2(-mid.dir[1], mid.dir[0]) * 180 / Math.PI; if (ang > 90.01 || ang < -89.99) ang += 180;
-      var ta = ang * Math.PI / 180, tx = mq[0] + Math.sin(ta) * 1.4, ty = mq[1] - Math.cos(ta) * 1.4;
+      var sd = fenceLabelSide(model, fc) * 2.2 / f, la = [mid.p[0] - mid.dir[1] * sd, mid.p[1] + mid.dir[0] * sd];   // outside the building, 2.2 mm off the line
+      var mq = P(la), ang = Math.atan2(-mid.dir[1], mid.dir[0]) * 180 / Math.PI; if (ang > 90.01 || ang < -89.99) ang += 180;
+      var tx = mq[0], ty = mq[1] + 0.8;
       s.push('<text class="pfp-fence-lbl" x="' + round(tx, 2) + '" y="' + round(ty, 2) + '" font-size="2.3" font-family="sans-serif" font-weight="700" fill="' + st.color + '" text-anchor="middle" transform="rotate(' + round(ang, 2) + ' ' + round(tx, 2) + ' ' + round(ty, 2) + ')">' + svgEsc(fenceLabel(fc)) + '</text>');
     });
     // rooms
@@ -99727,7 +99790,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
    *   model.project.fences_hidden = true → not drawn on screen or on the sheet, but STILL counted (schedule / sync).
    * A fence is a LENGTH, never an area: it is in no GLA, gross, liveable or surface total. Only deleting it removes it. */
   var FENCE_TYPES = [{ key: 'shared', label: 'FENCING SHARED' }, { key: 'owned', label: 'FENCING OWNED' }];
-  var FENCE_STYLE = { shared: { color: '#b0571c', dash: true }, owned: { color: '#2f6b3a', dash: false } };
+  var FENCE_STYLE = { shared: { color: '#b0571c', dash: true }, owned: { color: '#2e8b47', dash: false } };
   function fenceType(f) { return f && f.type === 'shared' ? 'shared' : 'owned'; }
   function fenceList(model) {
     return ((model && model.fences) || []).filter(function (f) { return f && Array.isArray(f.points) && f.points.length >= 2 && (!f.status || EXPORTABLE_STATUSES.indexOf(f.status) !== -1); });
@@ -99750,6 +99813,17 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
       run += l;
     }
     return { p: p[0], dir: [1, 0] };
+  }
+  /** which side of the fence its label goes: +1 = left of the drawing direction, -1 = right — away from the building
+   *  (the walls on its level), so a boundary fence is labelled on the outside, clear of the wall dimensions */
+  function fenceLabelSide(model, f) {
+    var mid = fenceMidpoint(f); if (!mid) return 1;
+    var c = null, n = 0, sx = 0, sy = 0;
+    exportableOnly((model && model.walls) || []).forEach(function (w) { if (f.level_id && w.level_id && w.level_id !== f.level_id) return; if (!w.reference_line) return; w.reference_line.forEach(function (p) { sx += p[0]; sy += p[1]; n++; }); });
+    if (n) c = [sx / n, sy / n];
+    else { f.points.forEach(function (p) { sx += p[0]; sy += p[1]; }); c = [sx / f.points.length, sy / f.points.length]; }
+    var nl = [-mid.dir[1], mid.dir[0]], d = (mid.p[0] - c[0]) * nl[0] + (mid.p[1] - c[1]) * nl[1];
+    return d >= 0 ? 1 : -1;
   }
   function fenceLabel(f) { return 'FENCE ' + (fenceType(f) === 'shared' ? 'SHARED' : 'OWNED') + ' ' + (Math.round(fenceLength(f) / 10) / 100).toFixed(2) + ' m'; }
   /** fenceSchedule — { shared_m, owned_m, total_m, count, hidden } (metres, 2 decimals). Hidden fences still count. */
@@ -100768,7 +100842,7 @@ html body #settingsPanels .pref-panel.active{display:block!important;width:100%!
     parseMeasurementInput: parseMeasurementInput, makeMeasurement: makeMeasurement,
     // validation + export
     // area schedule (v1.8.0)
-    LIVEABLE_SPACES: LIVEABLE_SPACES, liveableCfg: liveableCfg, setLiveableStandard: setLiveableStandard, liveableStd: liveableStd, liveableFactory: liveableFactory, liveableCat: liveableCat, liveablePct: liveablePct, roomOutOfGla: roomOutOfGla, liveableArea: liveableArea, UNIT_TYPES: UNIT_TYPES, unitSchedule: unitSchedule, unitById: unitById, FENCE_TYPES: FENCE_TYPES, FENCE_STYLE: FENCE_STYLE, fenceType: fenceType, fenceList: fenceList, fencesHidden: fencesHidden, fenceLength: fenceLength, fenceMidpoint: fenceMidpoint, fenceLabel: fenceLabel, fenceSchedule: fenceSchedule, APARTMENT_COUNTS: APARTMENT_COUNTS, apartmentUnit: apartmentUnit, roomApartment: roomApartment, setRoomApartment: setRoomApartment, unitColor: unitColor, unitTypeLabel: unitTypeLabel, areaTagsCfg: areaTagsCfg, areaTotals: areaTotals, detectPlanRaster: detectPlanRaster, pdfScaleText: pdfScaleText, pdfLengthText: pdfLengthText, pdfScaleVote: pdfScaleVote,
+    LIVEABLE_SPACES: LIVEABLE_SPACES, liveableCfg: liveableCfg, setLiveableStandard: setLiveableStandard, liveableStd: liveableStd, liveableFactory: liveableFactory, liveableCat: liveableCat, liveablePct: liveablePct, roomOutOfGla: roomOutOfGla, liveableArea: liveableArea, UNIT_TYPES: UNIT_TYPES, unitSchedule: unitSchedule, unitById: unitById, FENCE_TYPES: FENCE_TYPES, FENCE_STYLE: FENCE_STYLE, fenceType: fenceType, fenceList: fenceList, fencesHidden: fencesHidden, fenceLength: fenceLength, fenceMidpoint: fenceMidpoint, fenceLabelSide: fenceLabelSide, fenceLabel: fenceLabel, fenceSchedule: fenceSchedule, APARTMENT_COUNTS: APARTMENT_COUNTS, apartmentUnit: apartmentUnit, roomApartment: roomApartment, setRoomApartment: setRoomApartment, unitColor: unitColor, unitTypeLabel: unitTypeLabel, areaTagsCfg: areaTagsCfg, areaTotals: areaTotals, detectPlanRaster: detectPlanRaster, pdfScaleText: pdfScaleText, pdfLengthText: pdfLengthText, pdfScaleVote: pdfScaleVote,
     openingCutsFor: openingCutsFor,
     detectJoins: detectJoins, faceRefWalls: faceRefWalls, isCentreRef: isCentreRef, solveWalls: solveWalls, bindRooms: bindRooms, placeRooms: placeRooms, joinKey: joinKey, lineIntersect: pjX,
     AREA_CLASSES: AREA_CLASSES, guessAreaClass: guessAreaClass, roomAreaClass: roomAreaClass, areaSchedule: areaSchedule,
@@ -101140,7 +101214,7 @@ window.SigmaProFloorplanUI = (function () {
     if (!confirm('Delete artboard "' + l.name + '" and its ' + counts + ' object(s)?\nThis can be undone.')) return;
     pushHistory('delete-level');
     // the artboard's imported plan goes with it (bytes swept afterwards, saved projects respected)
-    ['walls', 'doors', 'windows', 'rooms', 'dimensions', 'texts', 'references', 'photo_pins', 'furniture'].forEach(function (k) {
+    ['walls', 'doors', 'windows', 'rooms', 'dimensions', 'texts', 'references', 'photo_pins', 'furniture', 'fences'].forEach(function (k) {
       if (S.model[k]) S.model[k] = S.model[k].filter(function (o) { return o.level_id !== id; });
     });
     S.model.levels = S.model.levels.filter(function (x) { return x.id !== id; });
@@ -104815,8 +104889,9 @@ window.SigmaProFloorplanUI = (function () {
       f.points.forEach(function (p) { var q = w2s(p); ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, 7); ctx.fillStyle = st.color; ctx.fill(); });   // posts
       var mid = E.fenceMidpoint(f);
       if (mid) {
-        var m = w2s(mid.p), ang = Math.atan2(-mid.dir[1], mid.dir[0]); if (ang > Math.PI / 2 + 1e-3 || ang < -Math.PI / 2 - 1e-3) ang += Math.PI;
-        var txt = E.fenceLabel(f); ctx.translate(m[0], m[1]); ctx.rotate(ang); ctx.translate(0, -11);
+        var off = E.fenceLabelSide(S.model, f) * 13 / (S.view.zoom || 1), m = w2s([mid.p[0] - mid.dir[1] * off, mid.p[1] + mid.dir[0] * off]);   // outside the building, clear of the wall dimensions
+        var ang = Math.atan2(-mid.dir[1], mid.dir[0]); if (ang > Math.PI / 2 + 1e-3 || ang < -Math.PI / 2 - 1e-3) ang += Math.PI;
+        var txt = E.fenceLabel(f); ctx.translate(m[0], m[1]); ctx.rotate(ang);
         ctx.font = '700 10.5px Inter,-apple-system,sans-serif'; var tw = ctx.measureText(txt).width + 10;
         ctx.fillStyle = sel ? '#c8922a' : 'rgba(255,255,255,0.92)'; ctx.fillRect(-tw / 2, -8, tw, 16); ctx.lineWidth = 1; ctx.strokeStyle = st.color; ctx.strokeRect(-tw / 2, -8, tw, 16);
         ctx.fillStyle = sel ? '#fff' : st.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0.5);
@@ -105158,6 +105233,7 @@ window.SigmaProFloorplanUI = (function () {
       else if ((it.type === 'door' || it.type === 'window') && openingSeg(o)) pts = pts.concat(openingSeg(o));
       else if (it.type === 'furniture') pts = pts.concat(E.furnitureGeom(o)[0].pts);
       else if (it.type === 'measure' && o.pts) pts = pts.concat(o.pts);
+      else if (it.type === 'fence' && o.points) pts = pts.concat(o.points);   // §FENCES
     });
     if (!pts.length) return null;
     var xs = [], ys = []; pts.forEach(function (p) { var q = w2s(p); xs.push(q[0]); ys.push(q[1]); });
@@ -106421,7 +106497,7 @@ window.SigmaProFloorplanUI = (function () {
           var fsch = E.fenceSchedule(S.model);   // v1.36.0 §FENCES: lengths, not m² — listed even when the fences are hidden, never in the total
           if (!all.length && !fsch.count) return '';
           var tot = all.reduce(function (a, x) { return a + x.m2; }, 0);
-          var fenceRows = fsch.count ? [['shared', 'FENCING SHARED', fsch.shared_m], ['owned', 'FENCING OWNED', fsch.owned_m]].map(function (x) { return '<div data-sv-outrow data-sv-fence="' + x[0] + '" style="display:grid;grid-template-columns:1fr 96px 60px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + E.FENCE_STYLE[x[0]].color.replace('#b0571c', '#e08a4f').replace('#2f6b3a', '#7fbf8a') + ';">' + x[1] + '</span><span style="font-size:10px;letter-spacing:.04em;">LENGTH' + (fsch.hidden ? ' · HIDDEN' : '') + '</span><span style="text-align:right;white-space:nowrap;">' + x[2].toFixed(2) + ' m</span></div>'; }).join('') : '';
+          var fenceRows = fsch.count ? [['shared', 'FENCING SHARED', fsch.shared_m], ['owned', 'FENCING OWNED', fsch.owned_m]].map(function (x) { return '<div data-sv-outrow data-sv-fence="' + x[0] + '" style="display:grid;grid-template-columns:1fr 96px 60px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + E.FENCE_STYLE[x[0]].color.replace('#b0571c', '#e08a4f').replace('#2e8b47', '#7fbf8a') + ';">' + x[1] + '</span><span style="font-size:10px;letter-spacing:.04em;">LENGTH' + (fsch.hidden ? ' · HIDDEN' : '') + '</span><span style="text-align:right;white-space:nowrap;">' + x[2].toFixed(2) + ' m</span></div>'; }).join('') : '';
           return '<div data-sv-out style="border-top:1px solid #3a332a;"><div style="display:flex;justify-content:space-between;padding:8px 12px 3px;color:#8a7f70;font-size:10px;letter-spacing:.08em;"><b style="color:#c9bda9;">NOT IN GLA</b><span>' + (all.length + (fsch.count ? 2 : 0)) + '</span></div>' +
             all.map(function (x) { return '<div data-sv-outrow style="display:grid;grid-template-columns:1fr 96px 52px;gap:4px;padding:4px 12px;border-top:1px solid #2e2820;color:#b9ad99;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.name) + '</span><span style="font-size:10px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + mpEsc(x.kind) + '</span><span style="text-align:right;">' + x.m2.toFixed(2) + '</span></div>'; }).join('') + fenceRows +
             '<div data-sv-surf style="display:flex;justify-content:space-between;padding:6px 12px 10px;color:#8a7f70;font-size:10.5px;letter-spacing:.04em;"><span>TOTAL NOT IN GLA</span><b style="color:#c9bda9;">' + tot.toFixed(2) + ' m²</b></div></div>';
@@ -112963,7 +113039,7 @@ function pfpInit(){
    * Valuation strips, buttons and fingerprints live in Sigma (§FP-SYNC in index.html).
    *
    *   fpSyncValues(model) → { gla, liveable, gross, beds, baths, garage, covered, storage, uncovered, flooring, parking,
-   *                           pool, jacuzzi, fenceShared, fenceOwned, fenceCount, fencesHidden, units: [...],
+   *                           pool (Pool / Jacuzzi together), fenceShared, fenceOwned, fenceCount, fencesHidden, units: [...],
    *                           backyard, roofTop, roofTerrace, staircase, src: { field: [room names] } }
    *   fpSyncRead(oid, fresh) → Promise<{ has, rev, saved_at, v }> (cached per job; refreshed on every plan save)
    *   'sigma:fp-saved' window event { oid, rev } after every successful plan save.
@@ -112971,7 +113047,6 @@ function pfpInit(){
    * FENCES (engine contract E.fenceSchedule(model) → { shared_m, owned_m, total_m, count, hidden }): metres of fence
    * line, shared or owned. A HIDDEN fence (project.fences_hidden) still counts — only a DELETED fence drops out. Before
    * the engine has fenceSchedule the same figure is measured here from model.fences. */
-  var RX_JACUZZI = /(jacuzzi|hot ?tub|whirlpool|\bspa\b)/i;
   var PARCEL_RX = { backyard: /(back ?yard|\byard\b|garden|achtertuin|\btuin\b)/i, roofTerrace: /(roof ?terrace|dakterras)/i, roofTop: /(roof ?top|\broof\b(?!.*terrace))/i, staircase: /(stair|trappenhuis)/i };
   function r2(n) { return Math.round((+n || 0) * 100) / 100; }
   function fenceFigures(model) {
@@ -112996,15 +113071,10 @@ function pfpInit(){
     v.gla = r2(sch.gla_m2); v.liveable = r2(sch.liveable_m2); v.gross = r2(sch.gross_m2);
     v.beds = +sch.bedrooms || 0; v.baths = +sch.bathrooms || 0;
     v.garage = r2(t.garage); v.covered = r2(t.covered); v.storage = r2(t.storage); v.uncovered = r2(t.uncovered);
-    v.flooring = r2(su.flooring_m2); v.parkingSurface = r2(su.parking_m2);
-    v.parking = r2(v.parkingSurface + v.garage);   // Project Data has one Parking field; the valuation reads garage / carport as parking (_VL_MATCH)
-    v.pool = 0; v.jacuzzi = 0; v.src.pool = []; v.src.jacuzzi = [];
-    (su.rooms || []).forEach(function (r) {
-      if (r.zone !== 'pool') return;
-      var k = RX_JACUZZI.test(r.name || '') ? 'jacuzzi' : 'pool'; v[k] += +r.area_m2 || 0; v.src[k].push(r.name || r.label);
-    });
-    if (!(su.rooms || []).length && su.pool_m2) v.pool = +su.pool_m2;   // older engine: no per-room list
-    v.pool = r2(v.pool); v.jacuzzi = r2(v.jacuzzi);
+    v.flooring = r2(su.flooring_m2);
+    v.parking = r2(su.parking_m2);   // the Parking surface only — garage / carport is its own figure (Project Data › Garage)
+    // Pool and Jacuzzi go together (user, 12 Dec): ONE "Pool / Jacuzzi" figure = the plan's pool zone total
+    v.pool = r2(su.pool_m2); v.src.pool = (su.rooms || []).filter(function (r) { return r.zone === 'pool'; }).map(function (r) { return r.name || r.label; });
     var fc = fenceFigures(model);
     v.fenceShared = fc.shared; v.fenceOwned = fc.owned; v.fenceCount = fc.count; v.fencesHidden = fc.hidden;
     // Parcel Info: the plan has no parcel boundary, so only rooms NAMED as the parcel's outdoor areas can feed it
